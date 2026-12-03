@@ -1,8 +1,10 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
+import * as XLSX from "xlsx";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { LogOut, Plus, Trash2, Clock, Search, Wrench, Upload, Users, Zap, ShieldCheck, AlertTriangle, Phone } from "lucide-react";
+import { LogOut, Plus, Trash2, Clock, Search, Wrench, Upload, Users, Zap, ShieldCheck, AlertTriangle, Phone, Building2, Receipt, ClipboardList, Download, FileSpreadsheet } from "lucide-react";
 import { clientStatusLabel, REQUEST_STATUSES } from "@/lib/partner-status";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
@@ -42,11 +44,30 @@ function parseCsv(text: string) {
   return lines.slice(1).map((l) => { const c = l.split(sep).map((x) => x.trim().replace(/^"|"$/g, "")); const g = (i: number) => (i >= 0 ? c[i] ?? "" : ""); return { name: g(m.name), phone: g(m.phone), email: g(m.email), city: g(m.city), address: g(m.address), power: g(m.power), inverter: g(m.inverter), serial_no: g(m.serial_no) }; }).filter((r) => r.name);
 }
 
+type Tab = "klientai" | "darbai" | "gedimai" | "saskaitos" | "rekvizitai";
+
+function parseSheet(buf: ArrayBuffer) {
+  const wb = XLSX.read(buf, { type: "array" });
+  const ws = wb.Sheets[wb.SheetNames[0]!];
+  if (!ws) return [];
+  return parseCsv(XLSX.utils.sheet_to_csv(ws, { FS: ";" }));
+}
+
+function downloadTemplate() {
+  const ws = XLSX.utils.aoa_to_sheet([["Vardas", "Telefonas", "El. paštas", "Miestas", "Adresas", "Galia kW", "Inverteris", "S/N"], ["Jonas Jonaitis", "+37060000000", "jonas@pastas.lt", "Kaunas", "Laisvės al. 1", "10", "Huawei SUN2000", "HV123456"]]);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Klientai");
+  XLSX.writeFile(wb, "SGO_klientu_sablonas.xlsx");
+}
+
 function PortalPage() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [f, setF] = useState(empty);
   const [q, setQ] = useState("");
+  const [tab, setTab] = useState<Tab>("klientai");
+  const [addOpen, setAddOpen] = useState(false);
+  const [svcOpen, setSvcOpen] = useState(false);
   const [planFilter, setPlanFilter] = useState("all");
   const [svc, setSvc] = useState<{ client_id: string; kind: string; description: string }>({ client_id: "", kind: "gedimas", description: "" });
 
@@ -94,7 +115,7 @@ function PortalPage() {
       });
       if (error) throw error;
     },
-    onSuccess: () => { toast.success("Klientas pridėtas"); setF(empty); refresh(); },
+    onSuccess: () => { toast.success("Klientas pridėtas"); setF(empty); setAddOpen(false); refresh(); },
     onError: () => toast.error("Nepavyko pridėti kliento"),
   });
   const setPlan = useMutation({
@@ -116,12 +137,12 @@ function PortalPage() {
       const { error } = await supabase.from("partner_service_requests").insert({ partner_id: partner.data!.id, client_id: svc.client_id, kind: svc.kind, description: svc.description.trim() });
       if (error) throw error;
     },
-    onSuccess: () => { toast.success("Užklausa išsiųsta SGO komandai"); setSvc({ client_id: "", kind: "gedimas", description: "" }); qc.invalidateQueries({ queryKey: ["my-partner-requests"] }); },
+    onSuccess: () => { toast.success("Užklausa išsiųsta SGO komandai"); setSvc({ client_id: "", kind: "gedimas", description: "" }); setSvcOpen(false); qc.invalidateQueries({ queryKey: ["my-partner-requests"] }); },
     onError: () => toast.error("Nepavyko išsiųsti užklausos"),
   });
   const importCsv = useMutation({
     mutationFn: async (file: File) => {
-      const rows = parseCsv(await file.text());
+      const rows = /\.csv$/i.test(file.name) ? parseCsv(await file.text()) : parseSheet(await file.arrayBuffer());
       if (!rows.length) throw new Error("Faile neradome klientų. Pirmoje eilutėje turi būti stulpelių pavadinimai (Vardas; Telefonas; Miestas...).");
       const { error } = await supabase.from("partner_clients").insert(rows.map((r) => ({ ...r, partner_id: partner.data!.id })));
       if (error) throw new Error("Nepavyko importuoti klientų");
@@ -163,94 +184,127 @@ function PortalPage() {
           </Empty>
         </PageBody>
       ) : (
-        <>
-          <PageHeader title={partner.data.company || "Mano klientai"} description="Pridėkite savo klientus ir parinkite jiems SGO priežiūros planą. SGO komanda mato šį sąrašą ir susisieks dėl aktyvavimo." />
-          <PageBody className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-            <div className="grid min-w-0 content-start gap-4">
-              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                {[
-                  { icon: Users, label: "Klientai", value: all.length },
-                  { icon: Zap, label: "Bendra galia", value: `${totalKw.toLocaleString("lt-LT", { maximumFractionDigits: 1 })} kW` },
-                  { icon: ShieldCheck, label: "Su SGO planu", value: all.filter((c) => c.plan_id).length },
-                  { icon: AlertTriangle, label: "Pastebėtos klaidos", value: alerts.length },
-                ].map((k) => (
-                  <Panel key={k.label} className="p-4"><k.icon className="h-5 w-5 text-primary" /><p className="mt-2 font-display text-2xl font-bold">{k.value}</p><p className="text-xs text-muted-foreground">{k.label}</p></Panel>
-                ))}
-              </div>
-              {alerts.length > 0 ? (
-                <Panel className="border-destructive/40 p-4">
-                  <h2 className="flex items-center gap-2 font-display text-base font-bold"><AlertTriangle className="h-5 w-5 text-destructive" />Pranešimai apie klaidas</h2>
-                  <ul className="mt-2 grid gap-1 text-sm">{alerts.map((c) => <li key={c.id}>Pastebėta klaida: <b>{c.name}</b>{c.city ? `, ${c.city}` : ""}. Užregistruokite apžiūrą žemiau.</li>)}</ul>
-                </Panel>
-              ) : null}
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <div className="relative flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input className="h-11 pl-9" placeholder="Ieškoti pagal vardą, telefoną ar miestą" aria-label="Paieška" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-                <Select value={planFilter} onValueChange={setPlanFilter}>
-                  <SelectTrigger className="h-11 sm:w-[200px]" aria-label="Filtras pagal planą"><SelectValue /></SelectTrigger>
-                  <SelectContent><SelectItem value="all">Visi planai</SelectItem><SelectItem value="none">Be plano</SelectItem>{(plans.data ?? []).map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent>
-                </Select>
-                <Button variant="outline" className="h-11" asChild>
-                  <label className="cursor-pointer"><Upload className="mr-2 h-4 w-4" />{importCsv.isPending ? "Importuojama…" : "Importuoti CSV"}<input type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => { const file = e.target.files?.[0]; if (file) importCsv.mutate(file); e.target.value = ""; }} /></label>
-                </Button>
-              </div>
-              <p className="-mt-2 text-xs text-muted-foreground">CSV failą išsaugokite iš Excel („Išsaugoti kaip → CSV“). Stulpeliai: Vardas; Telefonas; El. paštas; Miestas; Adresas; Galia; Inverteris; S/N.</p>
-              {clients.isLoading ? <Skeleton className="h-24" /> : all.length === 0 ? (
-                <Empty title="Klientų dar nėra">Pridėkite pirmąjį klientą formoje arba importuokite sąrašą.</Empty>
-              ) : shown.length === 0 ? <Empty title="Nieko nerasta">Pakeiskite paiešką ar filtrą.</Empty> : shown.map((c) => (
-                <Panel key={c.id} className="grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2"><p className="font-display text-lg font-bold">{c.name}</p><span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${c.status === "ispejimas" ? "bg-destructive/15 text-destructive" : "bg-primary/15 text-primary"}`}>{clientStatusLabel(c.status)}</span></div>
-                    <p className="break-words text-sm text-muted-foreground">{[c.phone, c.email, c.address || c.city, c.power && `${c.power} kW`, c.inverter].filter(Boolean).join(" · ")}</p>
-                    <p className="break-words text-xs text-muted-foreground">{[c.serial_no && `S/N ${c.serial_no}`, c.logger_id && `Stebėsenos ID ${c.logger_id}`, c.installed_on && `Įrengta ${c.installed_on}`, c.warranty_until && `Garantija iki ${c.warranty_until}`].filter(Boolean).join(" · ")}</p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Select value={c.plan_id ?? ""} onValueChange={(v) => setPlan.mutate({ id: c.id, plan_id: v })}>
-                      <SelectTrigger className="h-11 w-[200px]" aria-label="SGO planas"><SelectValue placeholder="Parinkti planą" /></SelectTrigger>
-                      <SelectContent>{(plans.data ?? []).map((p) => <SelectItem key={p.id} value={p.id}>{p.name} — {p.price} € {p.period_label}</SelectItem>)}</SelectContent>
-                    </Select>
-                    <AlertDialog>
-                      <AlertDialogTrigger asChild><Button variant="outline" size="icon" className="h-11 w-11" aria-label={`Pašalinti ${c.name}`}><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader><AlertDialogTitle>Pašalinti klientą?</AlertDialogTitle><AlertDialogDescription>{c.name} bus pašalintas iš jūsų sąrašo.</AlertDialogDescription></AlertDialogHeader>
-                        <AlertDialogFooter><AlertDialogCancel>Atšaukti</AlertDialogCancel><AlertDialogAction onClick={() => del.mutate(c.id)}>Pašalinti</AlertDialogAction></AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
-                  </div>
-                </Panel>
-              ))}
-              <Panel className="p-5">
-                <h2 className="flex items-center gap-2 font-display text-lg font-bold"><Wrench className="h-5 w-5 text-primary" />Gedimai ir serviso užklausos</h2>
-                <form className="mt-4 grid gap-3" onSubmit={(e) => { e.preventDefault(); if (svc.client_id && svc.description.trim()) addReq.mutate(); }}>
-                  <div className="grid gap-1.5"><Label>Klientas *</Label>
-                    <Select value={svc.client_id} onValueChange={(v) => setSvc({ ...svc, client_id: v })}><SelectTrigger className="h-11"><SelectValue placeholder="Pasirinkite klientą" /></SelectTrigger><SelectContent>{all.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}{c.city ? ` (${c.city})` : ""}</SelectItem>)}</SelectContent></Select>
-                  </div>
-                  <div className="grid gap-1.5"><Label>Tipas</Label>
-                    <Select value={svc.kind} onValueChange={(v) => setSvc({ ...svc, kind: v })}><SelectTrigger className="h-11"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="gedimas">Gedimas</SelectItem><SelectItem value="apziura">Apžiūra / diagnostika</SelectItem><SelectItem value="kita">Kita</SelectItem></SelectContent></Select>
-                  </div>
-                  <div className="grid gap-1.5"><Label htmlFor="sd">Aprašymas *</Label><Textarea id="sd" rows={3} placeholder="Pvz., inverteris rodo klaidą, generacija nukrito" value={svc.description} onChange={(e) => setSvc({ ...svc, description: e.target.value })} /></div>
-                  <Button type="submit" className="h-11" disabled={!svc.client_id || !svc.description.trim() || addReq.isPending}>{addReq.isPending ? "Siunčiama…" : "Registruoti užklausą"}</Button>
-                </form>
-                <div className="mt-5 grid gap-2">
-                  {(requests.data ?? []).length === 0 ? <p className="text-sm text-muted-foreground">Darbų istorija tuščia.</p> : requests.data!.map((r) => (
-                    <div key={r.id} className="rounded-md bg-muted/40 p-3 text-sm">
-                      <div className="flex flex-wrap items-center justify-between gap-2"><b>{all.find((c) => c.id === r.client_id)?.name ?? "Klientas"} · {r.kind === "gedimas" ? "Gedimas" : r.kind === "apziura" ? "Apžiūra" : "Kita"}</b><span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-semibold text-primary">{REQUEST_STATUSES[r.status] ?? r.status}</span></div>
-                      <p className="mt-1 text-muted-foreground">{r.description}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">{new Date(r.created_at).toLocaleString("lt-LT")}</p>
-                    </div>
+        <div className="mx-auto grid w-full max-w-7xl gap-6 px-4 py-6 sm:px-8 lg:grid-cols-[220px_minmax(0,1fr)]">
+          <nav aria-label="Partnerio meniu" className="-mx-4 flex gap-1 overflow-x-auto px-4 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
+            <p className="hidden px-3 pb-1 text-[11px] font-semibold uppercase text-muted-foreground lg:block">Darbo sritis</p>
+            {navItems.slice(0, 3).map((n) => <NavBtn key={n.id} item={n} active={tab === n.id} onClick={() => setTab(n.id)} />)}
+            <p className="hidden px-3 pb-1 pt-4 text-[11px] font-semibold uppercase text-muted-foreground lg:block">Mano įmonė</p>
+            {navItems.slice(3).map((n) => <NavBtn key={n.id} item={n} active={tab === n.id} onClick={() => setTab(n.id)} />)}
+            <div className="mt-6 hidden rounded-lg border border-border p-3 text-sm lg:block">
+              <p className="flex items-center gap-2 font-semibold"><Phone className="h-4 w-4 text-primary" />SGO palaikymas</p>
+              <a className="mt-1 block text-primary" href="tel:+37060606222">+370 606 06222</a>
+              <a className="block text-primary" href="mailto:info@sgo.lt">info@sgo.lt</a>
+            </div>
+          </nav>
+
+          <div className="grid min-w-0 content-start gap-4">
+            {tab === "klientai" ? (
+              <>
+                <SectionHead title="Mano klientai" desc="Jūsų klientai ir jiems parinkti SGO planai.">
+                  <Button className="h-11" onClick={() => setAddOpen(true)}><Plus className="mr-2 h-4 w-4" />Pridėti klientą</Button>
+                  <Button variant="outline" className="h-11" asChild>
+                    <label className="cursor-pointer"><FileSpreadsheet className="mr-2 h-4 w-4" />{importCsv.isPending ? "Importuojama…" : "Įkelti Excel"}<input type="file" accept=".xlsx,.xls,.csv" className="sr-only" onChange={(e) => { const file = e.target.files?.[0]; if (file) importCsv.mutate(file); e.target.value = ""; }} /></label>
+                  </Button>
+                </SectionHead>
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                  {[
+                    { icon: Users, label: "Klientai", value: all.length },
+                    { icon: Zap, label: "Bendra galia", value: `${totalKw.toLocaleString("lt-LT", { maximumFractionDigits: 1 })} kW` },
+                    { icon: ShieldCheck, label: "Su SGO planu", value: all.filter((c) => c.plan_id).length },
+                    { icon: AlertTriangle, label: "Pastebėtos klaidos", value: alerts.length },
+                  ].map((k) => (
+                    <Panel key={k.label} className="p-4"><k.icon className="h-5 w-5 text-primary" /><p className="mt-2 font-display text-2xl font-bold">{k.value}</p><p className="text-xs text-muted-foreground">{k.label}</p></Panel>
                   ))}
                 </div>
-              </Panel>
-            </div>
-            <div className="grid h-fit gap-4">
-            <Panel className="p-5">
-              <h2 className="flex items-center gap-2 font-display text-lg font-bold"><Phone className="h-5 w-5 text-primary" />SGO palaikymas</h2>
-              <p className="mt-2 text-sm text-muted-foreground">Klausimai dėl klientų, planų ar gedimų:</p>
-              <p className="mt-2 text-sm"><a className="font-semibold text-primary" href="tel:+37060606222">+370 606 06222</a><br /><a className="font-semibold text-primary" href="mailto:info@sgo.lt">info@sgo.lt</a></p>
-            </Panel>
-            <Panel className="p-5">
-              <h2 className="flex items-center gap-2 font-display text-lg font-bold"><Plus className="h-5 w-5 text-primary" />Pridėti klientą</h2>
-              <form onSubmit={submit} className="mt-4 grid gap-3">
-                <div className="grid gap-1.5"><Label htmlFor="cn">Vardas, pavardė / įmonė *</Label><Input id="cn" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <div className="relative flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input className="h-11 pl-9" placeholder="Ieškoti pagal vardą, telefoną ar miestą" aria-label="Paieška" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+                  <Select value={planFilter} onValueChange={setPlanFilter}>
+                    <SelectTrigger className="h-11 sm:w-[200px]" aria-label="Filtras pagal planą"><SelectValue /></SelectTrigger>
+                    <SelectContent><SelectItem value="all">Visi planai</SelectItem><SelectItem value="none">Be plano</SelectItem>{(plans.data ?? []).map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                <p className="-mt-2 text-xs text-muted-foreground">Excel failo pirmoje eilutėje – stulpelių pavadinimai: Vardas, Telefonas, El. paštas, Miestas, Adresas, Galia, Inverteris, S/N. <button type="button" className="inline-flex items-center gap-1 font-semibold text-primary underline" onClick={downloadTemplate}><Download className="h-3 w-3" />Atsisiųsti šabloną</button></p>
+                {clients.isLoading ? <Skeleton className="h-24" /> : all.length === 0 ? (
+                  <Empty title="Klientų dar nėra">Pridėkite pirmąjį klientą arba įkelkite Excel sąrašą.</Empty>
+                ) : shown.length === 0 ? <Empty title="Nieko nerasta">Pakeiskite paiešką ar filtrą.</Empty> : shown.map((c) => (
+                  <Panel key={c.id} className="grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2"><p className="font-display text-lg font-bold">{c.name}</p><span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${c.status === "ispejimas" ? "bg-destructive/15 text-destructive" : "bg-primary/15 text-primary"}`}>{clientStatusLabel(c.status)}</span></div>
+                      <p className="break-words text-sm text-muted-foreground">{[c.phone, c.email, c.address || c.city, c.power && `${c.power} kW`, c.inverter].filter(Boolean).join(" · ")}</p>
+                      <p className="break-words text-xs text-muted-foreground">{[c.serial_no && `S/N ${c.serial_no}`, c.logger_id && `Stebėsenos ID ${c.logger_id}`, c.installed_on && `Įrengta ${c.installed_on}`, c.warranty_until && `Garantija iki ${c.warranty_until}`].filter(Boolean).join(" · ")}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Select value={c.plan_id ?? ""} onValueChange={(v) => setPlan.mutate({ id: c.id, plan_id: v })}>
+                        <SelectTrigger className="h-11 w-[200px]" aria-label="SGO planas"><SelectValue placeholder="Parinkti planą" /></SelectTrigger>
+                        <SelectContent>{(plans.data ?? []).map((p) => <SelectItem key={p.id} value={p.id}>{p.name} — {p.price} € {p.period_label}</SelectItem>)}</SelectContent>
+                      </Select>
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild><Button variant="outline" size="icon" className="h-11 w-11" aria-label={`Pašalinti ${c.name}`}><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader><AlertDialogTitle>Pašalinti klientą?</AlertDialogTitle><AlertDialogDescription>{c.name} bus pašalintas iš jūsų sąrašo.</AlertDialogDescription></AlertDialogHeader>
+                          <AlertDialogFooter><AlertDialogCancel>Atšaukti</AlertDialogCancel><AlertDialogAction onClick={() => del.mutate(c.id)}>Pašalinti</AlertDialogAction></AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </div>
+                  </Panel>
+                ))}
+              </>
+            ) : null}
+
+            {tab === "darbai" || tab === "gedimai" ? (
+              <>
+                <SectionHead title={tab === "gedimai" ? "Mano gedimai" : "Mano darbai"} desc={tab === "gedimai" ? "Užregistruoti gedimai ir stebėsenos pastebėtos klaidos." : "Apžiūrų, diagnostikos ir kitų darbų istorija."}>
+                  <Button className="h-11" disabled={all.length === 0} onClick={() => { setSvc({ client_id: "", kind: tab === "gedimai" ? "gedimas" : "apziura", description: "" }); setSvcOpen(true); }}><Plus className="mr-2 h-4 w-4" />{tab === "gedimai" ? "Registruoti gedimą" : "Užsakyti darbą"}</Button>
+                </SectionHead>
+                {tab === "gedimai" && alerts.length > 0 ? (
+                  <Panel className="border-destructive/40 p-4">
+                    <h2 className="flex items-center gap-2 font-display text-base font-bold"><AlertTriangle className="h-5 w-5 text-destructive" />Pastebėtos klaidos</h2>
+                    <ul className="mt-2 grid gap-1 text-sm">{alerts.map((c) => <li key={c.id}><b>{c.name}</b>{c.city ? `, ${c.city}` : ""}</li>)}</ul>
+                  </Panel>
+                ) : null}
+                {(() => {
+                  const list = (requests.data ?? []).filter((r) => (tab === "gedimai" ? r.kind === "gedimas" : r.kind !== "gedimas"));
+                  if (requests.isLoading) return <Skeleton className="h-24" />;
+                  if (list.length === 0) return <Empty title={tab === "gedimai" ? "Gedimų nėra" : "Darbų dar nėra"}>{all.length === 0 ? "Pirmiausia pridėkite klientą." : "Naują užklausą sukursite mygtuku viršuje."}</Empty>;
+                  return list.map((r) => (
+                    <Panel key={r.id} className="p-4 text-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-2"><b>{all.find((c) => c.id === r.client_id)?.name ?? "Klientas"} · {r.kind === "gedimas" ? "Gedimas" : r.kind === "apziura" ? "Apžiūra / diagnostika" : "Kita"}</b><span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-semibold text-primary">{REQUEST_STATUSES[r.status] ?? r.status}</span></div>
+                      <p className="mt-1 text-muted-foreground">{r.description}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{new Date(r.created_at).toLocaleString("lt-LT")}</p>
+                    </Panel>
+                  ));
+                })()}
+              </>
+            ) : null}
+
+            {tab === "saskaitos" ? (
+              <>
+                <SectionHead title="Mano sąskaitos" desc="SGO išrašytos sąskaitos ir atsiskaitymai." />
+                <Empty title="Sąskaitų dar nėra">Kai SGO išrašys sąskaitą, ją matysite čia. Klausimai: <a className="text-primary underline" href="mailto:info@sgo.lt">info@sgo.lt</a></Empty>
+              </>
+            ) : null}
+
+            {tab === "rekvizitai" ? (
+              <>
+                <SectionHead title="Mano rekvizitai" desc="Jūsų įmonės duomenys SGO sistemoje." />
+                <Panel className="grid gap-4 p-5 sm:grid-cols-2">
+                  {[
+                    ["Įmonė", partner.data.company], ["Įmonės kodas", partner.data.company_code], ["Kontaktinis asmuo", partner.data.contact_name],
+                    ["Telefonas", partner.data.phone], ["El. paštas", partner.data.email], ["Miestas", partner.data.city],
+                  ].map(([k, v]) => (
+                    <div key={k}><p className="text-xs text-muted-foreground">{k}</p><p className="font-semibold">{v || "—"}</p></div>
+                  ))}
+                </Panel>
+                <p className="text-sm text-muted-foreground">Norite pakeisti rekvizitus? Parašykite <a className="font-semibold text-primary" href="mailto:info@sgo.lt">info@sgo.lt</a> arba skambinkite <a className="font-semibold text-primary" href="tel:+37060606222">+370 606 06222</a>.</p>
+              </>
+            ) : null}
+          </div>
+
+          <Dialog open={addOpen} onOpenChange={setAddOpen}>
+            <DialogContent className="max-h-[90dvh] overflow-y-auto">
+              <DialogHeader><DialogTitle>Pridėti klientą</DialogTitle><DialogDescription>Laukai su * privalomi.</DialogDescription></DialogHeader>
+              <form onSubmit={submit} className="grid gap-3">
+                <div className="grid gap-1.5"><Label htmlFor="cn">Vardas, pavardė / įmonė *</Label><Input id="cn" autoComplete="name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
                 <div className="grid gap-1.5"><Label htmlFor="cp">Telefonas *</Label><Input id="cp" type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></div>
                 <div className="grid gap-1.5"><Label htmlFor="ce">El. paštas</Label><Input id="ce" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></div>
                 <div className="grid gap-1.5"><Label htmlFor="cc">Elektrinės vieta (miestas) *</Label><Input id="cc" value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} /></div>
@@ -268,13 +322,54 @@ function PortalPage() {
                     <SelectContent>{(plans.data ?? []).map((p) => <SelectItem key={p.id} value={p.id}>{p.name} — {p.price} € {p.period_label}</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
-                <Button type="submit" className="h-11" disabled={!valid}>{add.isPending ? "Saugoma…" : "Pridėti klientą"}</Button>
+                <div className="flex gap-2 pt-2"><Button type="button" variant="outline" className="h-11 flex-1" onClick={() => setAddOpen(false)}>Atšaukti</Button><Button type="submit" className="h-11 flex-1" disabled={!valid}>{add.isPending ? "Saugoma…" : "Pridėti"}</Button></div>
               </form>
-            </Panel>
-            </div>
-          </PageBody>
-        </>
+            </DialogContent>
+          </Dialog>
+
+          <Dialog open={svcOpen} onOpenChange={setSvcOpen}>
+            <DialogContent>
+              <DialogHeader><DialogTitle>{svc.kind === "gedimas" ? "Registruoti gedimą" : "Užsakyti darbą"}</DialogTitle><DialogDescription>Užklausa keliaus SGO komandai.</DialogDescription></DialogHeader>
+              <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); if (svc.client_id && svc.description.trim()) addReq.mutate(); }}>
+                <div className="grid gap-1.5"><Label>Klientas *</Label>
+                  <Select value={svc.client_id} onValueChange={(v) => setSvc({ ...svc, client_id: v })}><SelectTrigger className="h-11"><SelectValue placeholder="Pasirinkite klientą" /></SelectTrigger><SelectContent>{all.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}{c.city ? ` (${c.city})` : ""}</SelectItem>)}</SelectContent></Select>
+                </div>
+                <div className="grid gap-1.5"><Label>Tipas</Label>
+                  <Select value={svc.kind} onValueChange={(v) => setSvc({ ...svc, kind: v })}><SelectTrigger className="h-11"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="gedimas">Gedimas</SelectItem><SelectItem value="apziura">Apžiūra / diagnostika</SelectItem><SelectItem value="kita">Kita</SelectItem></SelectContent></Select>
+                </div>
+                <div className="grid gap-1.5"><Label htmlFor="sd">Aprašymas *</Label><Textarea id="sd" rows={3} placeholder="Pvz., inverteris rodo klaidą, generacija nukrito" value={svc.description} onChange={(e) => setSvc({ ...svc, description: e.target.value })} /></div>
+                <div className="flex gap-2 pt-2"><Button type="button" variant="outline" className="h-11 flex-1" onClick={() => setSvcOpen(false)}>Atšaukti</Button><Button type="submit" className="h-11 flex-1" disabled={!svc.client_id || !svc.description.trim() || addReq.isPending}>{addReq.isPending ? "Siunčiama…" : "Siųsti"}</Button></div>
+              </form>
+            </DialogContent>
+          </Dialog>
+        </div>
       )}
+    </div>
+  );
+}
+
+const navItems: { id: Tab; label: string; icon: typeof Users }[] = [
+  { id: "klientai", label: "Mano klientai", icon: Users },
+  { id: "darbai", label: "Mano darbai", icon: ClipboardList },
+  { id: "gedimai", label: "Mano gedimai", icon: Wrench },
+  { id: "saskaitos", label: "Mano sąskaitos", icon: Receipt },
+  { id: "rekvizitai", label: "Mano rekvizitai", icon: Building2 },
+];
+
+function NavBtn({ item, active, onClick }: { item: (typeof navItems)[number]; active: boolean; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} aria-current={active ? "page" : undefined}
+      className={`flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-md px-3 text-sm transition-colors ${active ? "bg-primary/15 font-semibold text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}>
+      <item.icon className="h-4 w-4" />{item.label}
+    </button>
+  );
+}
+
+function SectionHead({ title, desc, children }: { title: string; desc: string; children?: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div><h1 className="font-display text-2xl font-bold">{title}</h1><p className="text-sm text-muted-foreground">{desc}</p></div>
+      {children ? <div className="flex flex-wrap gap-2">{children}</div> : null}
     </div>
   );
 }
