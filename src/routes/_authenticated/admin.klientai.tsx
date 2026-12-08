@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Download, Search, ChevronRight } from "lucide-react";
+import { AlertTriangle, Download, Search, ChevronRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Empty, PageBody, PageHeader, Panel, StatusPill, ltDate } from "@/components/admin/ui";
 import { Input } from "@/components/ui/input";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/_authenticated/admin/klientai")({
@@ -25,8 +26,10 @@ export const Route = createFileRoute("/_authenticated/admin/klientai")({
   component: ClientsPage,
 });
 
+type PartnerOpt = { id: string; company: string; status: string };
+type ClientEdit = Pick<ClientRow, "id" | "name" | "phone" | "city" | "inverter" | "notes" | "partner_id">;
 type ClientRow = {
-  id: string; name: string; email: string; phone: string; city: string; inverter: string; notes: string; created_at: string;
+  id: string; name: string; email: string; phone: string; city: string; inverter: string; notes: string; created_at: string; partner_id: string | null;
   plan_orders: { id: string; order_no: string; plan_name: string; status: string; created_at: string }[];
 };
 
@@ -34,6 +37,17 @@ function ClientsPage() {
   const qc = useQueryClient();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<ClientRow | null>(null);
+  const [onlyUnassigned, setOnlyUnassigned] = useState(false);
+
+  const partners = useQuery({
+    queryKey: ["partners-options"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("partners").select("id,company,status").order("company");
+      if (error) throw error;
+      return data as PartnerOpt[];
+    },
+  });
+  const partnerName = (id: string | null) => (id ? (partners.data ?? []).find((p) => p.id === id)?.company || "Rangovas" : "");
 
   const clients = useQuery({
     queryKey: ["clients"],
@@ -50,21 +64,22 @@ function ClientsPage() {
 
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return (clients.data ?? []).filter((c) => !s || [c.name, c.email, c.phone, c.city].some((v) => v.toLowerCase().includes(s)));
-  }, [clients.data, q]);
+    return (clients.data ?? []).filter((c) => (!onlyUnassigned || !c.partner_id) && (!s || [c.name, c.email, c.phone, c.city].some((v) => v.toLowerCase().includes(s))));
+  }, [clients.data, q, onlyUnassigned]);
+  const unassigned = (clients.data ?? []).filter((c) => !c.partner_id).length;
 
   const save = useMutation({
-    mutationFn: async (c: Pick<ClientRow, "id" | "name" | "phone" | "city" | "inverter" | "notes">) => {
+    mutationFn: async (c: ClientEdit) => {
       const { error } = await supabase.from("clients").update(c).eq("id", c.id);
       if (error) throw error;
     },
-    onSuccess: () => { toast.success("Kliento duomenys išsaugoti"); qc.invalidateQueries({ queryKey: ["clients"] }); setOpen(null); },
+    onSuccess: () => { toast.success("Kliento duomenys išsaugoti"); qc.invalidateQueries({ queryKey: ["clients"] }); qc.invalidateQueries({ queryKey: ["partner-clients-all"] }); setOpen(null); },
     onError: () => toast.error("Nepavyko išsaugoti"),
   });
 
   function exportCsv() {
-    const rows = [["Vardas", "El. paštas", "Telefonas", "Vieta", "Inverteris", "Planai", "Užregistruotas"]];
-    for (const c of list) rows.push([c.name, c.email, c.phone, c.city, c.inverter, c.plan_orders.map((o) => o.plan_name).join("; "), ltDate(c.created_at, false)]);
+    const rows = [["Vardas", "El. paštas", "Telefonas", "Vieta", "Inverteris", "Rangovas", "Planai", "Užregistruotas"]];
+    for (const c of list) rows.push([c.name, c.email, c.phone, c.city, c.inverter, partnerName(c.partner_id), c.plan_orders.map((o) => o.plan_name).join("; "), ltDate(c.created_at, false)]);
     const csv = "\uFEFF" + rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
@@ -76,13 +91,20 @@ function ClientsPage() {
     <>
       <PageHeader
         title="Klientų registras"
-        description="Klientai įtraukiami automatiškai, kai jie užsako planą. Vienas el. paštas – vienas klientas."
+        description="Klientai įtraukiami automatiškai, kai jie užsako planą. Kiekvienam klientui priskirkite rangovą – tada rangovas matys jį savo aplinkoje."
         actions={<Button variant="outline" onClick={exportCsv} disabled={!list.length}><Download className="h-4 w-4" /> Atsisiųsti CSV</Button>}
       />
       <PageBody className="grid gap-6">
-        <div className="relative max-w-md">
+        <div className="grid gap-3 sm:flex sm:items-center">
+        <div className="relative w-full max-w-md">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input aria-label="Paieška" placeholder="Ieškoti kliento…" value={q} onChange={(e) => setQ(e.target.value)} className="h-10 pl-9" />
+        </div>
+        {unassigned > 0 || onlyUnassigned ? (
+          <Button variant={onlyUnassigned ? "default" : "outline"} aria-pressed={onlyUnassigned} onClick={() => setOnlyUnassigned((v) => !v)} className="h-11 sm:h-10">
+            <AlertTriangle className="h-4 w-4" /> Be rangovo ({unassigned})
+          </Button>
+        ) : null}
         </div>
         {clients.isLoading ? (
           <div className="grid gap-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-14 w-full" />)}</div>
@@ -94,7 +116,7 @@ function ClientsPage() {
           <>
           <ul className="grid gap-3 md:hidden">{list.map((c) => {
             const last = [...c.plan_orders].sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
-            return <li key={c.id}><Button variant="outline" onClick={() => setOpen(c)} className="grid h-auto w-full grid-cols-[minmax(0,1fr)_auto] gap-3 whitespace-normal rounded-lg bg-card p-4 text-left"><div className="min-w-0"><p className="break-words text-base font-semibold">{c.name}</p><p className="mt-1 break-all text-xs text-muted-foreground">{c.email}</p><p className="mt-1 text-xs text-muted-foreground">{c.phone} · {c.city}</p>{last ? <div className="mt-3 flex flex-wrap items-center gap-2 text-sm"><span>{last.plan_name}</span><StatusPill status={last.status} /></div> : null}</div><ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" /></Button></li>;
+            return <li key={c.id}><Button variant="outline" onClick={() => setOpen(c)} className="grid h-auto w-full grid-cols-[minmax(0,1fr)_auto] gap-3 whitespace-normal rounded-lg bg-card p-4 text-left"><div className="min-w-0"><p className="break-words text-base font-semibold">{c.name}</p><p className="mt-1 break-all text-xs text-muted-foreground">{c.email}</p><p className="mt-1 text-xs text-muted-foreground">{c.phone} · {c.city}</p><p className="mt-1 text-xs">{c.partner_id ? <span className="text-muted-foreground">Rangovas: {partnerName(c.partner_id)}</span> : <span className="font-semibold text-destructive">Rangovas nepriskirtas</span>}</p>{last ? <div className="mt-3 flex flex-wrap items-center gap-2 text-sm"><span>{last.plan_name}</span><StatusPill status={last.status} /></div> : null}</div><ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" /></Button></li>;
           })}</ul>
           <Panel className="hidden overflow-x-auto md:block">
             <table className="w-full text-sm">
@@ -103,6 +125,7 @@ function ClientsPage() {
                   <th className="px-4 py-3 font-semibold">Klientas</th>
                   <th className="px-4 py-3 font-semibold">Telefonas</th>
                   <th className="px-4 py-3 font-semibold">Vieta</th>
+                  <th className="px-4 py-3 font-semibold">Rangovas</th>
                   <th className="px-4 py-3 font-semibold">Dabartinis planas</th>
                   <th className="px-4 py-3 font-semibold">Užregistruotas</th>
                 </tr>
@@ -115,6 +138,7 @@ function ClientsPage() {
                       <td className="px-4 py-3"><p className="font-semibold">{c.name}</p><p className="text-xs text-muted-foreground">{c.email}</p></td>
                       <td className="px-4 py-3">{c.phone}</td>
                       <td className="px-4 py-3">{c.city}</td>
+                      <td className="px-4 py-3">{c.partner_id ? partnerName(c.partner_id) : <span className="rounded-full bg-destructive/15 px-2.5 py-0.5 text-xs font-semibold text-destructive">Nepriskirtas</span>}</td>
                       <td className="px-4 py-3">{last ? <span className="flex items-center gap-2">{last.plan_name} <StatusPill status={last.status} /></span> : "—"}</td>
                       <td className="px-4 py-3 text-muted-foreground">{ltDate(c.created_at, false)}</td>
                     </tr>
@@ -126,12 +150,14 @@ function ClientsPage() {
           </>
         )}
       </PageBody>
-      {open ? <ClientDialog client={open} onClose={() => setOpen(null)} onSave={(c) => save.mutate(c)} saving={save.isPending} /> : null}
+      {open ? <ClientDialog client={open} partners={partners.data ?? []} onClose={() => setOpen(null)} onSave={(c) => save.mutate(c)} saving={save.isPending} /> : null}
     </>
   );
 }
 
-function ClientDialog({ client, onClose, onSave, saving }: { client: ClientRow; onClose: () => void; onSave: (c: Pick<ClientRow, "id" | "name" | "phone" | "city" | "inverter" | "notes">) => void; saving: boolean }) {
+function ClientDialog({ client, partners, onClose, onSave, saving }: { client: ClientRow; partners: PartnerOpt[]; onClose: () => void; onSave: (c: ClientEdit) => void; saving: boolean }) {
+  const [partnerId, setPartnerId] = useState<string | null>(client.partner_id);
+  const options = partners.filter((p) => p.status === "aktyvus" || p.id === client.partner_id);
   const [f, setF] = useState({ name: client.name, phone: client.phone, city: client.city, inverter: client.inverter, notes: client.notes });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   return (
@@ -142,6 +168,16 @@ function ClientDialog({ client, onClose, onSave, saving }: { client: ClientRow; 
           <DialogDescription>{client.email}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3">
+          <div className="grid gap-1.5">
+            <Label htmlFor="c-partner">Priskirtas rangovas</Label>
+            <Select value={partnerId ?? ""} onValueChange={setPartnerId}>
+              <SelectTrigger id="c-partner" className={partnerId ? "h-11" : "h-11 border-destructive"}><SelectValue placeholder="Pasirinkite rangovą" /></SelectTrigger>
+              <SelectContent>{options.map((p) => <SelectItem key={p.id} value={p.id}>{p.company || "Be pavadinimo"}{p.status === "aktyvus" ? "" : " (neaktyvus)"}</SelectItem>)}</SelectContent>
+            </Select>
+            <p className={partnerId ? "text-xs text-muted-foreground" : "text-xs text-destructive"}>
+              {options.length === 0 ? "Aktyvių rangovų dar nėra – pirmiausia patvirtinkite rangovą skiltyje „Partneriai“." : partnerId ? "Rangovas mato šį klientą savo aplinkoje, skiltyje „Mano klientai“." : "Klientas negali likti be rangovo – pasirinkite rangovą iš sąrašo."}
+            </p>
+          </div>
           <div className="grid gap-1.5"><Label htmlFor="c-name">Vardas ir pavardė</Label><Input id="c-name" value={f.name} onChange={set("name")} /></div>
           <div className="grid gap-1.5"><Label htmlFor="c-phone">Telefonas</Label><Input id="c-phone" type="tel" value={f.phone} onChange={set("phone")} /></div>
           <div className="grid gap-1.5"><Label htmlFor="c-city">Elektrinės vieta</Label><Input id="c-city" value={f.city} onChange={set("city")} /></div>
@@ -162,7 +198,7 @@ function ClientDialog({ client, onClose, onSave, saving }: { client: ClientRow; 
         </div>
         <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
           <Button variant="outline" onClick={onClose}>Atšaukti</Button>
-          <Button disabled={saving || f.name.trim().length < 2} onClick={() => onSave({ id: client.id, ...f })}>{saving ? "Saugoma…" : "Išsaugoti"}</Button>
+          <Button disabled={saving || f.name.trim().length < 2} onClick={() => onSave({ id: client.id, ...f, partner_id: partnerId })}>{saving ? "Saugoma…" : "Išsaugoti"}</Button>
         </div>
       </DialogContent>
     </Dialog>

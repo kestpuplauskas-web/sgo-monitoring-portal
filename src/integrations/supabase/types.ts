@@ -29,6 +29,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           body?: string
           cover_url?: string
@@ -67,6 +68,7 @@ export type Database = {
           role: string
           session_id: string
         }
+        ComputedFields: never
         Insert: {
           content: string
           created_at?: string
@@ -103,6 +105,7 @@ export type Database = {
           visitor_email: string
           visitor_name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -136,9 +139,11 @@ export type Database = {
           inverter: string
           name: string
           notes: string
+          partner_id: string | null
           phone: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           city?: string
           created_at?: string
@@ -147,6 +152,7 @@ export type Database = {
           inverter?: string
           name: string
           notes?: string
+          partner_id?: string | null
           phone?: string
           updated_at?: string
         }
@@ -158,10 +164,19 @@ export type Database = {
           inverter?: string
           name?: string
           notes?: string
+          partner_id?: string | null
           phone?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "clients_partner_id_fkey"
+            columns: ["partner_id"]
+            isOneToOne: false
+            referencedRelation: "partners"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       inquiries: {
         Row: {
@@ -178,6 +193,7 @@ export type Database = {
           service: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           city?: string
           created_at?: string
@@ -217,6 +233,7 @@ export type Database = {
           referrer: string
           visitor_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           device?: string
@@ -239,6 +256,7 @@ export type Database = {
         Row: {
           address: string
           city: string
+          client_id: string | null
           created_at: string
           email: string
           id: string
@@ -256,9 +274,11 @@ export type Database = {
           status: string
           warranty_until: string | null
         }
+        ComputedFields: never
         Insert: {
           address?: string
           city?: string
+          client_id?: string | null
           created_at?: string
           email?: string
           id?: string
@@ -279,6 +299,7 @@ export type Database = {
         Update: {
           address?: string
           city?: string
+          client_id?: string | null
           created_at?: string
           email?: string
           id?: string
@@ -297,6 +318,13 @@ export type Database = {
           warranty_until?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "partner_clients_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: true
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "partner_clients_partner_id_fkey"
             columns: ["partner_id"]
@@ -323,6 +351,7 @@ export type Database = {
           partner_id: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           client_id?: string | null
           created_at?: string
@@ -372,6 +401,7 @@ export type Database = {
           status: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           city?: string
           company?: string
@@ -419,6 +449,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           admin_notes?: string
           city: string
@@ -490,6 +521,7 @@ export type Database = {
           tagline: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           activation_fee?: number
           active?: boolean
@@ -533,6 +565,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -552,7 +585,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      admin_exists: { Args: never; Returns: boolean }
+      admin_exists: { Args: Record<PropertyKey, never>; Returns: boolean }
       has_any_role: {
         Args: {
           _roles: Database["public"]["Enums"]["app_role"][]
@@ -567,7 +600,10 @@ export type Database = {
         }
         Returns: boolean
       }
-      my_active_partner_id: { Args: never; Returns: string }
+      my_active_partner_id: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
     }
     Enums: {
       app_role: "admin" | "manager" | "editor" | "partner"

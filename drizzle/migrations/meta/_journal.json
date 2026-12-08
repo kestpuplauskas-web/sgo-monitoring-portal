@@ -57,6 +57,13 @@
       "when": 1795420245875,
       "tag": "0007_partner_portal_extend",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796711510348,
+      "tag": "0008_assign_partner_to_client",
+      "breakpoints": true
     }
   ]
 }

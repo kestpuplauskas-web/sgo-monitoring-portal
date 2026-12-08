@@ -229,7 +229,7 @@ function PortalPage() {
                 ) : shown.length === 0 ? <Empty title="Nieko nerasta">Pakeiskite paiešką ar filtrą.</Empty> : shown.map((c) => (
                   <Panel key={c.id} className="grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2"><p className="font-display text-lg font-bold">{c.name}</p><span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${c.status === "ispejimas" ? "bg-destructive/15 text-destructive" : "bg-primary/15 text-primary"}`}>{clientStatusLabel(c.status)}</span></div>
+                      <div className="flex flex-wrap items-center gap-2"><p className="font-display text-lg font-bold">{c.name}</p><span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${c.status === "ispejimas" ? "bg-destructive/15 text-destructive" : "bg-primary/15 text-primary"}`}>{clientStatusLabel(c.status)}</span>{c.client_id ? <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">Priskyrė SGO</span> : null}</div>
                       <p className="break-words text-sm text-muted-foreground">{[c.phone, c.email, c.address || c.city, c.power && `${c.power} kW`, c.inverter].filter(Boolean).join(" · ")}</p>
                       <p className="break-words text-xs text-muted-foreground">{[c.serial_no && `S/N ${c.serial_no}`, c.logger_id && `Stebėsenos ID ${c.logger_id}`, c.installed_on && `Įrengta ${c.installed_on}`, c.warranty_until && `Garantija iki ${c.warranty_until}`].filter(Boolean).join(" · ")}</p>
                     </div>
@@ -238,6 +238,7 @@ function PortalPage() {
                         <SelectTrigger className="h-11 w-[200px]" aria-label="SGO planas"><SelectValue placeholder="Parinkti planą" /></SelectTrigger>
                         <SelectContent>{(plans.data ?? []).map((p) => <SelectItem key={p.id} value={p.id}>{p.name} — {p.price} € {p.period_label}</SelectItem>)}</SelectContent>
                       </Select>
+                      {c.client_id ? null : (
                       <AlertDialog>
                         <AlertDialogTrigger asChild><Button variant="outline" size="icon" className="h-11 w-11" aria-label={`Pašalinti ${c.name}`}><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger>
                         <AlertDialogContent>
@@ -245,6 +246,7 @@ function PortalPage() {
                           <AlertDialogFooter><AlertDialogCancel>Atšaukti</AlertDialogCancel><AlertDialogAction onClick={() => del.mutate(c.id)}>Pašalinti</AlertDialogAction></AlertDialogFooter>
                         </AlertDialogContent>
                       </AlertDialog>
+                      )}
                     </div>
                   </Panel>
                 ))}
