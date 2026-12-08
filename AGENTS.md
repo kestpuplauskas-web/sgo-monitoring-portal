@@ -42,3 +42,4 @@ use the editor.
 - Partner password reminders are administrator-only server actions resolving the recipient from the selected partner's auth account; Auth sends recovery links to the public /reset-password page, so callers cannot target arbitrary addresses or change passwords themselves.
 - public.clients is the single client registry: database triggers mirror both ways (staff-assigned clients into partner_clients, contractor-added partner_clients into clients, linked by client_id; partner_clients.origin says who added it), so the portal and registry never diverge and RLS stays unchanged.
 - clients.email is unique only when non-empty (contractor-added clients may have none), so look a client up by email and insert/update instead of upserting on conflict.
+- Contractor details edits update only existing business/contact fields through the RLS-protected browser client and invalidate partner lists; login accounts and client assignments stay unchanged.

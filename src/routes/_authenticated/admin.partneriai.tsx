@@ -3,7 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { ChevronDown, Handshake, KeyRound, Loader2 } from "lucide-react";
+import { ChevronDown, Handshake, KeyRound, Loader2, Pencil } from "lucide-react";
+import { PartnerDetailsDialog } from "@/components/admin/partner-details-dialog";
+import type { PartnerDetails } from "@/lib/partner-details";
 import { CLIENT_STATUSES, REQUEST_STATUSES } from "@/lib/partner-status";
 import { supabase } from "@/integrations/supabase/client";
 import { invitePartner, sendPartnerPasswordReminder } from "@/lib/users.functions";
@@ -47,6 +49,7 @@ function PartnersPage() {
   const isAdmin = me.data?.roles.includes("admin") ?? false;
   const [reminderPartner, setReminderPartner] = useState<{ id: string; company: string; email: string } | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [editingPartner, setEditingPartner] = useState<(PartnerDetails & { id: string }) | null>(null);
   const [f, setF] = useState({ email: "", company: "", contact_name: "", phone: "" });
 
   const partners = useQuery({
@@ -138,7 +141,7 @@ function PartnersPage() {
             <Panel className="p-4">
               <h2 className="font-display text-base font-bold">Rangovų serviso užklausos</h2>
               <div className="mt-3 grid gap-2">
-                {reqs.data!.map((r) => (
+                {(reqs.data ?? []).map((r) => (
                   <div key={r.id} className="grid gap-2 rounded-md bg-muted/40 p-3 text-sm sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
                     <div className="min-w-0">
                       <p className="font-semibold">{cl.find((c) => c.id === r.client_id)?.name ?? "Klientas"} · {list.find((p) => p.id === r.partner_id)?.company ?? "Rangovas"}</p>
@@ -173,11 +176,12 @@ function PartnersPage() {
                         <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", statusClass[p.status] ?? "bg-muted")}>{statusLabel(p.status)}</span>
                       </div>
                       <p className="mt-1 break-words text-sm text-muted-foreground">
-                        {[p.contact_name, p.email, p.phone, p.company_code && `Įm. kodas ${p.company_code}`].filter(Boolean).join(" · ")}
+                        {[p.contact_name, p.email, p.phone, p.city, p.company_code && `Įm. kodas ${p.company_code}`].filter(Boolean).join(" · ")}
                       </p>
                       <p className="mt-1 text-xs text-muted-foreground">Registruotas {ltDate(p.created_at, false)}</p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
+                      <Button variant="outline" className="h-11" onClick={() => setEditingPartner(p)} aria-label={`Redaguoti rekvizitus: ${p.company}`}><Pencil className="h-4 w-4" /> Redaguoti rekvizitus</Button>
                       <Select value={p.status} onValueChange={(v) => setStatus.mutate({ id: p.id, status: v })}>
                         <SelectTrigger className="h-11 w-[200px]" aria-label="Partnerio statusas"><SelectValue /></SelectTrigger>
                         <SelectContent>{PARTNER_STATUSES.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}</SelectContent>
@@ -232,6 +236,7 @@ function PartnersPage() {
           <p className="mt-4 text-xs text-muted-foreground">Savarankiška registracija: <a href="/partner" target="_blank" rel="noopener noreferrer" className="text-primary underline">sgo.lt/partner</a></p>
         </Panel>
       </PageBody>
+      {editingPartner ? <PartnerDetailsDialog key={editingPartner.id} partner={editingPartner} onClose={() => setEditingPartner(null)} /> : null}
       <AlertDialog open={!!reminderPartner} onOpenChange={(value) => { if (!value && !reminder.isPending) setReminderPartner(null); }}>
         <AlertDialogContent className="max-w-[calc(100%-2rem)] sm:max-w-lg">
           <AlertDialogHeader>
