@@ -53,7 +53,7 @@ export function PartnerDetailsDialog({ partner, onClose }: { partner: PartnerDet
           {fields.map((field) => <div key={field.key} className="grid gap-1.5">
             <Label htmlFor={`partner-edit-${field.key}`}>{field.label}</Label>
             <Input id={`partner-edit-${field.key}`} type={field.type} autoComplete={field.autoComplete} value={form[field.key]} required={field.key === "company"} aria-invalid={!!errors[field.key]} aria-describedby={errors[field.key] ? `partner-error-${field.key}` : undefined} onBlur={() => validate(field.key)} onChange={(event) => setForm({ ...form, [field.key]: event.target.value })} />
-            {errors[field.key] ? <p id={`partner-error-${field.key}`} className="text-sm text-destructive">{errors[field.key]}</p> : null}
+            {field.key === "company" || field.key === "email" ? <p id={`partner-error-${field.key}`} aria-live="polite" className="min-h-5 text-sm text-destructive">{errors[field.key] || ""}</p> : null}
           </div>)}
           <div className="grid gap-1.5"><Label htmlFor="partner-edit-notes">Vidinės pastabos</Label><Textarea id="partner-edit-notes" rows={3} value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} /></div>
         </fieldset>

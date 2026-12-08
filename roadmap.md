@@ -15,4 +15,4 @@
 
 # Contractor details editing
 - [x] Add a prefilled contractor name and details editing dialog using existing staff access.
-- [ ] Verify saving and readback in the administrator interface and run focused tests.
+- [x] Verify saving and readback in the administrator interface and run focused tests.
