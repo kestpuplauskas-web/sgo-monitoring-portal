@@ -1,3 +1,4 @@
+import { authRedirectOrigin, publicSiteHref } from "@/lib/hosts";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -109,7 +110,7 @@ function PartnersPage() {
     onError: () => toast.error("Nepavyko pakeisti statuso"),
   });
   const inv = useMutation({
-    mutationFn: () => invite({ data: { ...f, redirectTo: `${window.location.origin}/admin/slaptazodis` } }),
+    mutationFn: () => invite({ data: { ...f, redirectTo: `${authRedirectOrigin()}/admin/slaptazodis` } }),
     onSuccess: () => { toast.success(`Kvietimas išsiųstas: ${f.email}`); setF({ email: "", company: "", contact_name: "", phone: "" }); refresh(); },
     onError: (e: Error) => toast.error(e.message || "Nepavyko pakviesti"),
   });
@@ -233,7 +234,7 @@ function PartnersPage() {
             <div className="grid gap-1.5"><Label htmlFor="pp">Telefonas</Label><Input id="pp" type="tel" autoComplete="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></div>
             <Button type="submit" className="h-11" disabled={!canInvite}>{inv.isPending ? "Siunčiama…" : "Siųsti kvietimą"}</Button>
           </form>
-          <p className="mt-4 text-xs text-muted-foreground">Savarankiška registracija: <a href="/partner" target="_blank" rel="noopener noreferrer" className="text-primary underline">sgo.lt/partner</a></p>
+          <p className="mt-4 text-xs text-muted-foreground">Savarankiška registracija: <a href={publicSiteHref("/partner")} target="_blank" rel="noopener noreferrer" className="text-primary underline">sgo.lt/partner</a></p>
         </Panel>
       </PageBody>
       {editingPartner ? <PartnerDetailsDialog key={editingPartner.id} partner={editingPartner} onClose={() => setEditingPartner(null)} /> : null}

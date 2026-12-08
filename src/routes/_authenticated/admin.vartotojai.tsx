@@ -1,3 +1,4 @@
+import { authRedirectOrigin } from "@/lib/hosts";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -49,7 +50,7 @@ function UsersPage() {
   const refresh = () => qc.invalidateQueries({ queryKey: ["staff"] });
 
   const inv = useMutation({
-    mutationFn: () => invite({ data: { email, name, role, redirectTo: `${window.location.origin}/admin/slaptazodis` } }),
+    mutationFn: () => invite({ data: { email, name, role, redirectTo: `${authRedirectOrigin()}/admin/slaptazodis` } }),
     onSuccess: () => { toast.success(`Kvietimas išsiųstas: ${email}`); setEmail(""); setName(""); refresh(); },
     onError: (e: Error) => toast.error(e.message || "Nepavyko pakviesti"),
   });

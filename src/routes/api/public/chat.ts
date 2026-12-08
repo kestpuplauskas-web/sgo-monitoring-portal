@@ -1,3 +1,4 @@
+import { ADMIN_ORIGIN } from "@/lib/hosts";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
@@ -58,7 +59,7 @@ export const Route = createFileRoute("/api/public/chat")({
         if (!p.success) return Response.json({ error: "bad" }, { status: 400 });
         const d = p.data;
         const a = await db();
-        const origin = "https://sgo.lt";
+        const origin = ADMIN_ORIGIN;
 
         if (d.action === "start") {
           const token = crypto.randomUUID() + crypto.randomUUID();

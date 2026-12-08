@@ -30,6 +30,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 - The sgo.lt public website is the original static HTML/CSS/JS kept in public/; routes /, /monitoringas, /diagnostika, /servisas only serve those files, so edit the HTML in public/ to change the site.
+- Hostname routing is decided once in src/lib/hosts.ts (hostRedirect, run as request middleware): the admin panel is served only on the admin hostname, other production hostnames forward to the public one, previews/localhost are untouched; admin links to the public site use publicSiteHref and auth email links use authRedirectOrigin so they work on any hostname.
 - The admin panel lives under src/routes/_authenticated/admin.* (client-only, gated to /admin/prisijungimas); section access per role is defined once in src/lib/admin-roles.ts so menu and pages stay consistent.
 - The static site talks to the backend only through /api/public/plans, /api/public/orders and /api/public/track, so plan prices, orders and analytics stay in the database while the HTML stays static.
 - Roles live in public.user_roles (admin/manager/editor) enforced by RLS via has_any_role; the first account ever created becomes admin automatically.

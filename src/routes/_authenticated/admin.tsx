@@ -1,3 +1,4 @@
+import { publicSiteHref } from "@/lib/hosts";
 import { createFileRoute, Link, Outlet, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -129,7 +130,7 @@ function AdminLayout() {
           <NavGroup label="Nustatymai">
             {show("users") ? <NavItem to="/admin/vartotojai" icon={<UserCog className="h-4 w-4" />}>Vartotojai</NavItem> : null}
             <a
-              href="/"
+              href={publicSiteHref()}
               target="_blank"
               rel="noopener noreferrer"
               className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground"

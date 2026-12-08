@@ -1,3 +1,4 @@
+import { authRedirectOrigin } from "@/lib/hosts";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -54,14 +55,14 @@ function LoginPage() {
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
-          options: { emailRedirectTo: `${window.location.origin}/admin` },
+          options: { emailRedirectTo: `${authRedirectOrigin()}/admin` },
         });
         if (error) throw new Error(error.message);
         if (data.session) navigate({ to: "/admin", replace: true });
         else setInfo("Patvirtinimo nuoroda išsiųsta el. paštu. Paspaudę ją, prisijunkite čia.");
       } else {
         await supabase.auth.resetPasswordForEmail(email.trim(), {
-          redirectTo: `${window.location.origin}/admin/slaptazodis`,
+          redirectTo: `${authRedirectOrigin()}/admin/slaptazodis`,
         });
         setInfo("Jei toks vartotojas yra, išsiuntėme slaptažodžio keitimo nuorodą.");
       }

@@ -2,6 +2,14 @@ import { createStart, createCsrfMiddleware, createMiddleware } from "@tanstack/r
 
 import { renderErrorPage } from "./lib/error-page";
 import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
+import { hostRedirect } from "./lib/hosts";
+
+// Sends each page request to the hostname that owns it (admin panel on its own subdomain).
+const hostMiddleware = createMiddleware().server(async ({ next, request }) => {
+  const target = hostRedirect(new URL(request.url), request.method);
+  if (target) return new Response(null, { status: 302, headers: { location: target, "cache-control": "no-store" } });
+  return next();
+});
 
 const errorMiddleware = createMiddleware().server(async ({ next }) => {
   try {
@@ -33,5 +41,5 @@ const csrfMiddleware = createCsrfMiddleware({
 // project did not intentionally replace it.
 export const startInstance = createStart(() => ({
   functionMiddleware: [attachSupabaseAuth],
-  requestMiddleware: [errorMiddleware, csrfMiddleware],
+  requestMiddleware: [errorMiddleware, hostMiddleware, csrfMiddleware],
 }));
