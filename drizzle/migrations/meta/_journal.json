@@ -64,6 +64,13 @@
       "when": 1796711510348,
       "tag": "0008_assign_partner_to_client",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796712163400,
+      "tag": "0009_partner_clients_into_registry",
+      "breakpoints": true
     }
   ]
 }

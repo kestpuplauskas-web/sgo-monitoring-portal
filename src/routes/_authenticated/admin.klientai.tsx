@@ -31,6 +31,7 @@ type ClientEdit = Pick<ClientRow, "id" | "name" | "phone" | "city" | "inverter" 
 type ClientRow = {
   id: string; name: string; email: string; phone: string; city: string; inverter: string; notes: string; created_at: string; partner_id: string | null;
   plan_orders: { id: string; order_no: string; plan_name: string; status: string; created_at: string }[];
+  partner_clients: { plan_name: string; origin: string } | null;
 };
 
 function ClientsPage() {
@@ -54,7 +55,7 @@ function ClientsPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("clients")
-        .select("*, plan_orders(id,order_no,plan_name,status,created_at)")
+        .select("*, plan_orders(id,order_no,plan_name,status,created_at), partner_clients(plan_name,origin)")
         .order("created_at", { ascending: false })
         .limit(1000);
       if (error) throw error;
@@ -79,7 +80,7 @@ function ClientsPage() {
 
   function exportCsv() {
     const rows = [["Vardas", "El. paštas", "Telefonas", "Vieta", "Inverteris", "Rangovas", "Planai", "Užregistruotas"]];
-    for (const c of list) rows.push([c.name, c.email, c.phone, c.city, c.inverter, partnerName(c.partner_id), c.plan_orders.map((o) => o.plan_name).join("; "), ltDate(c.created_at, false)]);
+    for (const c of list) rows.push([c.name, c.email, c.phone, c.city, c.inverter, partnerName(c.partner_id), c.plan_orders.map((o) => o.plan_name).join("; ") || c.partner_clients?.plan_name || "", ltDate(c.created_at, false)]);
     const csv = "\uFEFF" + rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
@@ -91,7 +92,7 @@ function ClientsPage() {
     <>
       <PageHeader
         title="Klientų registras"
-        description="Klientai įtraukiami automatiškai, kai jie užsako planą. Kiekvienam klientui priskirkite rangovą – tada rangovas matys jį savo aplinkoje."
+        description="Čia matomi visi klientai: užsakę planą svetainėje ir pridėti rangovų savo aplinkoje. Klientui be rangovo priskirkite rangovą – tada rangovas matys jį savo aplinkoje."
         actions={<Button variant="outline" onClick={exportCsv} disabled={!list.length}><Download className="h-4 w-4" /> Atsisiųsti CSV</Button>}
       />
       <PageBody className="grid gap-6">
@@ -110,13 +111,13 @@ function ClientsPage() {
           <div className="grid gap-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-14 w-full" />)}</div>
         ) : list.length === 0 ? (
           <Empty title={clients.data?.length ? "Nieko nerasta" : "Klientų dar nėra"}>
-            {clients.data?.length ? "Pabandykite kitą paiešką." : "Pirmasis klientas atsiras, kai kas nors užsakys planą svetainėje."}
+            {clients.data?.length ? "Pabandykite kitą paiešką." : "Pirmasis klientas atsiras, kai kas nors užsakys planą svetainėje arba jį pridės rangovas."}
           </Empty>
         ) : (
           <>
           <ul className="grid gap-3 md:hidden">{list.map((c) => {
             const last = [...c.plan_orders].sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
-            return <li key={c.id}><Button variant="outline" onClick={() => setOpen(c)} className="grid h-auto w-full grid-cols-[minmax(0,1fr)_auto] gap-3 whitespace-normal rounded-lg bg-card p-4 text-left"><div className="min-w-0"><p className="break-words text-base font-semibold">{c.name}</p><p className="mt-1 break-all text-xs text-muted-foreground">{c.email}</p><p className="mt-1 text-xs text-muted-foreground">{c.phone} · {c.city}</p><p className="mt-1 text-xs">{c.partner_id ? <span className="text-muted-foreground">Rangovas: {partnerName(c.partner_id)}</span> : <span className="font-semibold text-destructive">Rangovas nepriskirtas</span>}</p>{last ? <div className="mt-3 flex flex-wrap items-center gap-2 text-sm"><span>{last.plan_name}</span><StatusPill status={last.status} /></div> : null}</div><ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" /></Button></li>;
+            return <li key={c.id}><Button variant="outline" onClick={() => setOpen(c)} className="grid h-auto w-full grid-cols-[minmax(0,1fr)_auto] gap-3 whitespace-normal rounded-lg bg-card p-4 text-left"><div className="min-w-0"><p className="break-words text-base font-semibold">{c.name}</p><p className="mt-1 break-all text-xs text-muted-foreground">{c.email}</p><p className="mt-1 text-xs text-muted-foreground">{c.phone} · {c.city}</p><p className="mt-1 text-xs">{c.partner_id ? <span className="text-muted-foreground">Rangovas: {partnerName(c.partner_id)}</span> : <span className="font-semibold text-destructive">Rangovas nepriskirtas</span>}</p>{last ? <div className="mt-3 flex flex-wrap items-center gap-2 text-sm"><span>{last.plan_name}</span><StatusPill status={last.status} /></div> : c.partner_clients?.plan_name ? <p className="mt-3 text-sm">{c.partner_clients.plan_name}</p> : null}{c.partner_clients?.origin === "rangovas" ? <p className="mt-1 text-xs text-muted-foreground">Pridėjo rangovas</p> : null}</div><ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" /></Button></li>;
           })}</ul>
           <Panel className="hidden overflow-x-auto md:block">
             <table className="w-full text-sm">
@@ -138,8 +139,8 @@ function ClientsPage() {
                       <td className="px-4 py-3"><p className="font-semibold">{c.name}</p><p className="text-xs text-muted-foreground">{c.email}</p></td>
                       <td className="px-4 py-3">{c.phone}</td>
                       <td className="px-4 py-3">{c.city}</td>
-                      <td className="px-4 py-3">{c.partner_id ? partnerName(c.partner_id) : <span className="rounded-full bg-destructive/15 px-2.5 py-0.5 text-xs font-semibold text-destructive">Nepriskirtas</span>}</td>
-                      <td className="px-4 py-3">{last ? <span className="flex items-center gap-2">{last.plan_name} <StatusPill status={last.status} /></span> : "—"}</td>
+                      <td className="px-4 py-3">{c.partner_id ? <><p>{partnerName(c.partner_id)}</p>{c.partner_clients?.origin === "rangovas" ? <p className="text-xs text-muted-foreground">Pridėjo rangovas</p> : null}</> : <span className="rounded-full bg-destructive/15 px-2.5 py-0.5 text-xs font-semibold text-destructive">Nepriskirtas</span>}</td>
+                      <td className="px-4 py-3">{last ? <span className="flex items-center gap-2">{last.plan_name} <StatusPill status={last.status} /></span> : c.partner_clients?.plan_name || "—"}</td>
                       <td className="px-4 py-3 text-muted-foreground">{ltDate(c.created_at, false)}</td>
                     </tr>
                   );

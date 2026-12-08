@@ -40,14 +40,12 @@ export const Route = createFileRoute("/api/public/orders")({
         }
 
         const email = d.email.toLowerCase();
-        const { data: client } = await supabaseAdmin
-          .from("clients")
-          .upsert(
-            { email, name: d.name, phone: d.phone, city: d.city, inverter: d.inverter },
-            { onConflict: "email" },
-          )
-          .select("id")
-          .single();
+        // E-mail is unique only when filled in (contractor-added clients may have none), so no upsert-on-conflict.
+        const fields = { email, name: d.name, phone: d.phone, city: d.city, inverter: d.inverter };
+        const { data: existing } = await supabaseAdmin.from("clients").select("id").eq("email", email).maybeSingle();
+        const { data: client } = existing
+          ? await supabaseAdmin.from("clients").update(fields).eq("id", existing.id).select("id").single()
+          : await supabaseAdmin.from("clients").insert(fields).select("id").single();
 
         const year = new Date().getFullYear();
         for (let i = 0; i < 5; i++) {

@@ -265,6 +265,7 @@ export type Database = {
           logger_id: string
           name: string
           notes: string
+          origin: string
           partner_id: string
           phone: string
           plan_id: string | null
@@ -287,6 +288,7 @@ export type Database = {
           logger_id?: string
           name: string
           notes?: string
+          origin?: string
           partner_id: string
           phone?: string
           plan_id?: string | null
@@ -308,6 +310,7 @@ export type Database = {
           logger_id?: string
           name?: string
           notes?: string
+          origin?: string
           partner_id?: string
           phone?: string
           plan_id?: string | null
