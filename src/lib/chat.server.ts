@@ -56,7 +56,7 @@ export async function notifyHandoff(o: { sessionId: string; lastMessage: string;
   const lovableKey = process.env["LOVABLE_API_KEY"];
   const resendKey = process.env["RESEND_API_KEY"];
   if (!lovableKey || !resendKey) { console.error("Chat notify skipped: missing keys"); return; }
-  const link = `${o.origin}/admin/chat?s=${o.sessionId}`;
+  const link = `${o.origin}/chat?s=${o.sessionId}`;
   const who = [o.name, o.email].filter(Boolean).join(" · ") || "Svetainės lankytojas";
   const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#1a1a1a">
 <h2 style="color:#0b1f17">Klientas laukia specialisto pokalbyje</h2>

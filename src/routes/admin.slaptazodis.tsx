@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { canAccess, type AppRole } from "@/lib/admin-roles";
 import { AuthShell } from "@/components/admin/AuthShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,7 +49,12 @@ function SetPasswordPage() {
       const { error: updateError } = await supabase.auth.updateUser({ password: pw });
       if (updateError) return setError(passwordErrorMessage(updateError));
       toast.success("Slaptažodis išsaugotas");
-      await navigate({ to: "/admin", replace: true });
+      const { data: roleRows } = await supabase.from("user_roles").select("role");
+      const roles = (roleRows ?? []).map((r) => r.role as AppRole);
+      const to = roles.length > 0 && !canAccess(roles, "orders") && canAccess(roles, "articles")
+        ? "/admin/straipsniai"
+        : "/admin/uzsakymai";
+      await navigate({ to, replace: true });
     } catch {
       setError(passwordErrorMessage({}));
     } finally {

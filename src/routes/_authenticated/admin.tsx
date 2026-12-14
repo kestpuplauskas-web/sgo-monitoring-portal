@@ -68,10 +68,14 @@ function AdminLayout() {
       return count ?? 0;
     },
   });
-  useChatAlerts(canAccess(roles, "chat"), () => {
-    qc.invalidateQueries({ queryKey: ["chat-waiting-count"] });
-    qc.invalidateQueries({ queryKey: ["chat-sessions"] });
-  });
+  useChatAlerts(
+    canAccess(roles, "chat"),
+    () => {
+      qc.invalidateQueries({ queryKey: ["chat-waiting-count"] });
+      qc.invalidateQueries({ queryKey: ["chat-sessions"] });
+    },
+    (id) => navigate({ to: "/admin/chat", search: { s: id } }),
+  );
 
   async function signOut() {
     await qc.cancelQueries();
@@ -92,7 +96,7 @@ function AdminLayout() {
     );
   }
   if (roles.length > 0 && roles.every((r) => r === "partner")) {
-    if (typeof window !== "undefined") window.location.replace("/partner/portalas");
+    if (typeof window !== "undefined") window.location.replace(publicSiteHref("/partner/portalas"));
     return <main className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">Nukreipiama į partnerio aplinką…</main>;
   }
   if (roles.length === 0) {
@@ -106,6 +110,7 @@ function AdminLayout() {
   }
 
   const show = (s: Section) => canAccess(roles, s);
+  const homeRoute = show("orders") ? "/admin/uzsakymai" : "/admin/straipsniai";
 
   const navigation = <>
         <nav aria-label="Administravimo meniu" onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setMenuOpen(false); }} className="mt-7 grid gap-6 lg:flex-1 lg:content-start">
@@ -156,7 +161,7 @@ function AdminLayout() {
   return (
     <div className="admin-panel min-h-dvh bg-background lg:flex">
       <header className="sticky top-0 z-30 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-sidebar-border bg-sidebar px-4 py-3 lg:hidden">
-        <Link to="/admin" className="flex min-w-0 items-center gap-2" aria-label="SGO administravimas"><img src="/assets/sgo-logo-mark.webp" alt="" className="h-7 w-7 shrink-0" /><img src="/assets/sgo-logo-sgo.webp" alt="SGO" className="h-5 w-auto" /><span className="ml-2 border-l border-border pl-3 text-xs text-muted-foreground">Administravimas</span></Link>
+        <Link to={homeRoute} className="flex min-w-0 items-center gap-2" aria-label="SGO administravimas"><img src="/assets/sgo-logo-mark.webp" alt="" className="h-7 w-7 shrink-0" /><img src="/assets/sgo-logo-sgo.webp" alt="SGO" className="h-5 w-auto" /><span className="ml-2 border-l border-border pl-3 text-xs text-muted-foreground">Administravimas</span></Link>
         <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
           <SheetTrigger asChild><Button variant="outline" size="icon" className="h-11 w-11" aria-label="Atidaryti meniu"><Menu className="h-5 w-5" /></Button></SheetTrigger>
           <SheetContent side="left" className="admin-panel flex w-[min(88vw,360px)] flex-col overflow-y-auto bg-sidebar p-5">
@@ -167,7 +172,7 @@ function AdminLayout() {
         </Sheet>
       </header>
       <aside className="hidden border-b border-sidebar-border bg-sidebar px-4 py-5 lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-b-0 lg:border-r lg:px-4 lg:py-6">
-        <Link to="/admin" className="flex items-center gap-2 px-2">
+        <Link to={homeRoute} className="flex items-center gap-2 px-2">
           <img src="/assets/sgo-logo-mark.webp" alt="" className="h-8 w-8" />
           <img src="/assets/sgo-logo-sgo.webp" alt="SGO" className="h-6 w-auto" />
         </Link>
@@ -223,9 +228,11 @@ function playDing() {
   } catch { /* sound unavailable */ }
 }
 
-function useChatAlerts(enabled: boolean, onChange: () => void) {
+function useChatAlerts(enabled: boolean, onChange: () => void, onOpenChat: (id: string) => void) {
   const cb = useRef(onChange);
   cb.current = onChange;
+  const openChat = useRef(onOpenChat);
+  openChat.current = onOpenChat;
   useEffect(() => {
     if (!enabled) return;
     if ("Notification" in window && Notification.permission === "default") Notification.requestPermission().catch(() => {});
@@ -237,10 +244,10 @@ function useChatAlerts(enabled: boolean, onChange: () => void) {
         const o = p.old as { status?: string };
         if (n.status === "waiting" && o.status !== "waiting") {
           playDing();
-          toast.warning("Klientas prašo specialisto pokalbyje", { action: { label: "Atidaryti", onClick: () => { window.location.href = `/admin/chat?s=${n.id}`; } } });
+          toast.warning("Klientas prašo specialisto pokalbyje", { action: { label: "Atidaryti", onClick: () => openChat.current(n.id) } });
           if ("Notification" in window && Notification.permission === "granted") {
             const notif = new Notification("Klientas laukia pokalbyje", { body: n.last_message.slice(0, 120), icon: "/favicon.png" });
-            notif.onclick = () => { window.focus(); window.location.href = `/admin/chat?s=${n.id}`; };
+            notif.onclick = () => { window.focus(); openChat.current(n.id); };
           }
         }
       })

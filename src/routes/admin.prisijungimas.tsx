@@ -1,8 +1,9 @@
 import { authRedirectOrigin } from "@/lib/hosts";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { canAccess, type AppRole } from "@/lib/admin-roles";
 import { AuthShell } from "@/components/admin/AuthShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,12 +33,21 @@ function LoginPage() {
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
 
+  const goHome = useCallback(async () => {
+    const { data } = await supabase.from("user_roles").select("role");
+    const roles = (data ?? []).map((r) => r.role as AppRole);
+    const to = roles.length > 0 && !canAccess(roles, "orders") && canAccess(roles, "articles")
+      ? "/admin/straipsniai"
+      : "/admin/uzsakymai";
+    navigate({ to, replace: true });
+  }, [navigate]);
+
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
-      if (data.user) navigate({ to: "/admin", replace: true });
+      if (data.user) void goHome();
     });
     supabase.rpc("admin_exists").then(({ data }) => setCanSetup(data === false));
-  }, [navigate]);
+  }, [goHome]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -49,7 +59,7 @@ function LoginPage() {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw new Error("Neteisingas el. paštas arba slaptažodis.");
         toast.success("Prisijungta");
-        navigate({ to: "/admin", replace: true });
+        await goHome();
       } else if (mode === "setup") {
         if (password.length < 8) throw new Error("Slaptažodis turi būti bent 8 simbolių.");
         const { data, error } = await supabase.auth.signUp({
@@ -58,7 +68,7 @@ function LoginPage() {
           options: { emailRedirectTo: `${authRedirectOrigin()}/admin` },
         });
         if (error) throw new Error(error.message);
-        if (data.session) navigate({ to: "/admin", replace: true });
+        if (data.session) await goHome();
         else setInfo("Patvirtinimo nuoroda išsiųsta el. paštu. Paspaudę ją, prisijunkite čia.");
       } else {
         await supabase.auth.resetPasswordForEmail(email.trim(), {
