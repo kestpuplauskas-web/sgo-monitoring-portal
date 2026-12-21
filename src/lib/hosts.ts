@@ -1,43 +1,76 @@
-// Which hostname serves what. The admin panel lives only on ADMIN_HOST; every other
-// production hostname serves (or forwards to) the public site on PUBLIC_HOST.
-// Previews and localhost are left alone so the whole app stays reachable there.
+// Which hostname serves what. Each portal (admin panel, client self-service) lives only on its own
+// subdomain with clean root URLs; every other production hostname serves (or forwards to) the public
+// site on PUBLIC_HOST. Previews and localhost are left alone so the whole app stays reachable there.
 export const PUBLIC_HOST = "sgo.lt";
 export const ADMIN_HOST = "admin.sgo.lt";
+export const CLIENT_HOST = "client.sgo.lt";
 export const PUBLIC_SITE_ORIGIN = `https://${PUBLIC_HOST}`;
 export const ADMIN_ORIGIN = `https://${ADMIN_HOST}`;
+export const CLIENT_ORIGIN = `https://${CLIENT_HOST}`;
 
 // Other production hostnames that only forward to the public site.
-const ALIAS_HOSTS = new Set(["www.sgo.lt", "app.sgo.lt", "client.sgo.lt", "sgo-monitoring-portal.lovable.app"]);
+const ALIAS_HOSTS = new Set(["www.sgo.lt", "app.sgo.lt", "sgo-monitoring-portal.lovable.app"]);
 
-const isAdminPath = (p: string) => p === "/admin" || p.startsWith("/admin/");
+type Portal = {
+  host: string;
+  origin: string;
+  /** Internal route prefix the portal's pages live under. */
+  prefix: string;
+  /** Internal route served at the root of the portal's hostname. */
+  home: string;
+  /** First path segments served at the root of the hostname (mapped internally to prefix/segment). */
+  segments: Set<string>;
+};
+
+const ADMIN_PORTAL: Portal = {
+  host: ADMIN_HOST,
+  origin: ADMIN_ORIGIN,
+  prefix: "/admin",
+  home: "/admin/prisijungimas",
+  segments: new Set([
+    "uzsakymai",
+    "chat",
+    "uzklausos",
+    "klientai",
+    "elektrines",
+    "analitika",
+    "partneriai",
+    "kainodara",
+    "straipsniai",
+    "vartotojai",
+    "slaptazodis",
+  ]),
+};
+
+const CLIENT_PORTAL: Portal = {
+  host: CLIENT_HOST,
+  origin: CLIENT_ORIGIN,
+  prefix: "/klientas",
+  home: "/klientas",
+  segments: new Set(["slaptazodis"]),
+};
+
+const PORTALS = [ADMIN_PORTAL, CLIENT_PORTAL];
+
+const under = (p: string, prefix: string) => p === prefix || p.startsWith(`${prefix}/`);
+const portalOfHost = (host: string) => PORTALS.find((x) => x.host === host);
+const portalOfPath = (p: string) => PORTALS.find((x) => under(p, x.prefix));
 // Backend endpoints must answer on every hostname (forms, chat, server functions).
 const isBackendPath = (p: string) => p.startsWith("/api/") || p.startsWith("/_");
 
-// Short paths served directly at the root of ADMIN_HOST (mapped internally to /admin/*).
-const ADMIN_SHORT_SEGMENTS = new Set([
-  "uzsakymai",
-  "chat",
-  "uzklausos",
-  "klientai",
-  "analitika",
-  "partneriai",
-  "kainodara",
-  "straipsniai",
-  "vartotojai",
-  "slaptazodis",
-]);
-
-function isAdminShortPath(p: string): boolean {
+function isShortPath(portal: Portal, p: string): boolean {
   if (p === "/") return true;
   const seg = p.slice(1).split("/")[0] ?? "";
-  return ADMIN_SHORT_SEGMENTS.has(seg);
+  return portal.segments.has(seg);
 }
 
-export function stripAdminPrefix(path: string): string {
-  if (path === "/admin" || path === "/admin/" || path === "/admin/prisijungimas") return "/";
-  if (path.startsWith("/admin/")) return path.slice("/admin".length);
+function stripPrefix(portal: Portal, path: string): string {
+  if (path === portal.prefix || path === `${portal.prefix}/` || path === portal.home) return "/";
+  if (path.startsWith(`${portal.prefix}/`)) return path.slice(portal.prefix.length);
   return path;
 }
+
+export const stripAdminPrefix = (path: string) => stripPrefix(ADMIN_PORTAL, path);
 
 /** Returns the absolute URL a page request must be redirected to, or null to serve it as is. */
 export function hostRedirect(url: URL, method: string): string | null {
@@ -45,51 +78,42 @@ export function hostRedirect(url: URL, method: string): string | null {
   const host = url.hostname.toLowerCase();
   const path = url.pathname;
   if (isBackendPath(path)) return null;
-  const rest = path + url.search;
+  const own = portalOfHost(host);
+  if (!own && host !== PUBLIC_HOST && !ALIAS_HOSTS.has(host)) return null;
 
-  if (host === ADMIN_HOST) {
-    if (isAdminPath(path)) return ADMIN_ORIGIN + stripAdminPrefix(path) + url.search;
-    if (isAdminShortPath(path)) return null;
-    return PUBLIC_SITE_ORIGIN + rest;
-  }
-  if (host === PUBLIC_HOST) return isAdminPath(path) ? ADMIN_ORIGIN + stripAdminPrefix(path) + url.search : null;
-  if (ALIAS_HOSTS.has(host)) {
-    return isAdminPath(path) ? ADMIN_ORIGIN + stripAdminPrefix(path) + url.search : PUBLIC_SITE_ORIGIN + rest;
-  }
-  return null;
+  // A portal's internal path on any production hostname goes to that portal's clean URL.
+  const target = portalOfPath(path);
+  if (target) return target.origin + stripPrefix(target, path) + url.search;
+  if (own) return isShortPath(own, path) ? null : PUBLIC_SITE_ORIGIN + path + url.search;
+  if (host === PUBLIC_HOST) return null;
+  return PUBLIC_SITE_ORIGIN + path + url.search;
 }
 
-/** Maps clean root URLs on ADMIN_HOST (/, /uzsakymai, ...) to internal /admin/* routes and back. */
-export const adminRewrite = {
+/** Maps clean root URLs on a portal hostname (/, /uzsakymai, ...) to its internal routes and back. */
+export const hostRewrite = {
   input: ({ url }: { url: URL }): URL => {
-    if (url.hostname.toLowerCase() !== ADMIN_HOST) return url;
+    const portal = portalOfHost(url.hostname.toLowerCase());
+    if (!portal) return url;
     const p = url.pathname;
-    if (isBackendPath(p) || isAdminPath(p)) return url;
+    if (isBackendPath(p) || portalOfPath(p)) return url;
+    if (!isShortPath(portal, p)) return url;
     const next = new URL(url);
-    if (p === "/") {
-      next.pathname = "/admin/prisijungimas";
-      return next;
-    }
-    if (isAdminShortPath(p)) {
-      next.pathname = `/admin${p}`;
-      return next;
-    }
-    return url;
+    next.pathname = p === "/" ? portal.home : `${portal.prefix}${p}`;
+    return next;
   },
   output: ({ url }: { url: URL }): URL => {
-    if (url.hostname.toLowerCase() !== ADMIN_HOST) return url;
-    const p = url.pathname;
-    if (!isAdminPath(p)) return url;
+    const portal = portalOfHost(url.hostname.toLowerCase());
+    if (!portal || !under(url.pathname, portal.prefix)) return url;
     const next = new URL(url);
-    next.pathname = stripAdminPrefix(p);
+    next.pathname = stripPrefix(portal, url.pathname);
     return next;
   },
 };
 
-const onAdminHost = () => typeof window !== "undefined" && window.location.hostname.toLowerCase() === ADMIN_HOST;
+const onPortalHost = () => typeof window !== "undefined" && !!portalOfHost(window.location.hostname.toLowerCase());
 
-/** Link from the admin panel to the public site: relative everywhere except on the admin hostname. */
-export const publicSiteHref = (path = "/") => (onAdminHost() ? PUBLIC_SITE_ORIGIN + path : path);
+/** Link from a portal to the public site: relative everywhere except on a portal hostname. */
+export const publicSiteHref = (path = "/") => (onPortalHost() ? PUBLIC_SITE_ORIGIN + path : path);
 
-/** Base for sign-in email links: the public host is always accepted by Auth and forwards /admin to the admin hostname. */
-export const authRedirectOrigin = () => (onAdminHost() ? PUBLIC_SITE_ORIGIN : window.location.origin);
+/** Base for sign-in email links: the public host is always accepted by Auth and forwards portal paths to their hostname. */
+export const authRedirectOrigin = () => (onPortalHost() ? PUBLIC_SITE_ORIGIN : window.location.origin);

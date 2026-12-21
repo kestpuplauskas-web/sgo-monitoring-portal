@@ -16,3 +16,11 @@
 # Contractor details editing
 - [x] Add a prefilled contractor name and details editing dialog using existing staff access.
 - [x] Verify saving and readback in the administrator interface and run focused tests.
+
+# Plant monitoring and client self-service
+- [x] Plants, daily production and alarms stored with staff / owning-client access rules.
+- [x] Admin "Elektrinės" section: overview, list, plant card, add / edit / remove.
+- [x] Client self-service on client.sgo.lt: sign-in, own plant, production, alarms, plan, contractor, help request.
+- [x] Staff can invite a registry client to self-service from the client card.
+- [ ] Stage 2: read live data from inverter manufacturers (Solis first) — waits on the manufacturer API keys from the user.
+- [ ] Plant map and contractor view of plants — not started, to be confirmed with the user.

@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { inviteClientToPortal } from "@/lib/client-portal.functions";
 import { toast } from "sonner";
 import { AlertTriangle, Download, Search, ChevronRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -29,7 +31,7 @@ export const Route = createFileRoute("/_authenticated/admin/klientai")({
 type PartnerOpt = { id: string; company: string; status: string };
 type ClientEdit = Pick<ClientRow, "id" | "name" | "phone" | "city" | "inverter" | "notes" | "partner_id">;
 type ClientRow = {
-  id: string; name: string; email: string; phone: string; city: string; inverter: string; notes: string; created_at: string; partner_id: string | null;
+  id: string; name: string; email: string; phone: string; city: string; inverter: string; notes: string; created_at: string; partner_id: string | null; user_id: string | null;
   plan_orders: { id: string; order_no: string; plan_name: string; status: string; created_at: string }[];
   partner_clients: { plan_name: string; origin: string } | null;
 };
@@ -161,6 +163,18 @@ function ClientDialog({ client, partners, onClose, onSave, saving }: { client: C
   const options = partners.filter((p) => p.status === "aktyvus" || p.id === client.partner_id);
   const [f, setF] = useState({ name: client.name, phone: client.phone, city: client.city, inverter: client.inverter, notes: client.notes });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const qc = useQueryClient();
+  const inviteFn = useServerFn(inviteClientToPortal);
+  const [hasAccess, setHasAccess] = useState(!!client.user_id);
+  const invite = useMutation({
+    mutationFn: () => inviteFn({ data: { clientId: client.id } }),
+    onSuccess: (r) => {
+      setHasAccess(true);
+      toast.success(r.invited ? `Kvietimas išsiųstas adresu ${r.email}` : `Slaptažodžio nustatymo nuoroda išsiųsta adresu ${r.email}`);
+      qc.invalidateQueries({ queryKey: ["clients"] });
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Nepavyko išsiųsti kvietimo"),
+  });
   return (
     <Dialog open onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="admin-dialog max-w-lg">
@@ -184,6 +198,17 @@ function ClientDialog({ client, partners, onClose, onSave, saving }: { client: C
           <div className="grid gap-1.5"><Label htmlFor="c-city">Elektrinės vieta</Label><Input id="c-city" value={f.city} onChange={set("city")} /></div>
           <div className="grid gap-1.5"><Label htmlFor="c-inv">Inverteris</Label><Input id="c-inv" value={f.inverter} onChange={set("inverter")} /></div>
           <div className="grid gap-1.5"><Label htmlFor="c-notes">Pastabos</Label><Textarea id="c-notes" rows={3} value={f.notes} onChange={set("notes")} /></div>
+        </div>
+        <div className="grid gap-2 rounded-lg border border-border p-3">
+          <p className="text-sm font-semibold">Kliento savitarna</p>
+          <p className="text-xs text-muted-foreground">
+            {!client.email ? "Klientas neturi el. pašto adreso, todėl prisijungimo suteikti negalima." : hasAccess ? "Prieiga suteikta – klientas jungiasi savo el. paštu ir mato tik savo elektrinę." : "Klientas dar neturi prisijungimo. Išsiųskite kvietimą – jis susikurs slaptažodį ir matys savo elektrinę."}
+          </p>
+          {client.email ? (
+            <Button type="button" variant="outline" disabled={invite.isPending} onClick={() => invite.mutate()}>
+              {invite.isPending ? "Siunčiama…" : hasAccess ? "Siųsti slaptažodžio nuorodą" : "Pakviesti į savitarną"}
+            </Button>
+          ) : null}
         </div>
         <div>
           <p className="mb-2 text-sm font-semibold">Užsakymų istorija</p>

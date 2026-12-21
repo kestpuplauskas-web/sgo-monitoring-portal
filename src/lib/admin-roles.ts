@@ -14,7 +14,7 @@ export const ROLE_HINTS: Record<AppRole, string> = {
   partner: "Partnerio aplinka: savo klientai ir jų planai.",
 };
 
-export type Section = "orders" | "chat" | "inquiries" | "clients" | "analytics" | "pricing" | "articles" | "users" | "partners";
+export type Section = "orders" | "chat" | "inquiries" | "clients" | "analytics" | "pricing" | "articles" | "users" | "partners" | "plants";
 
 const ACCESS: Record<Section, AppRole[]> = {
   orders: ["admin", "manager"],
@@ -26,6 +26,7 @@ const ACCESS: Record<Section, AppRole[]> = {
   articles: ["admin", "editor"],
   users: ["admin"],
   partners: ["admin", "manager"],
+  plants: ["admin", "manager"],
 };
 
 export function canAccess(roles: AppRole[], section: Section): boolean {

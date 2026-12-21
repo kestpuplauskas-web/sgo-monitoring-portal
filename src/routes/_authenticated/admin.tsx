@@ -3,7 +3,7 @@ import { createFileRoute, Link, Outlet, useNavigate } from "@tanstack/react-rout
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { BarChart3, ExternalLink, Mail, FilePenLine, Inbox, LogOut, Tag, Users, UserCog, Menu, MessagesSquare, Handshake } from "lucide-react";
+import { BarChart3, ExternalLink, Mail, FilePenLine, Inbox, LogOut, Tag, Users, UserCog, Menu, MessagesSquare, Handshake, Sun } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { canAccess, ROLE_LABELS, type Section } from "@/lib/admin-roles";
 import { useMyRoles } from "@/lib/use-my-roles";
@@ -68,6 +68,15 @@ function AdminLayout() {
       return count ?? 0;
     },
   });
+  const newAlarms = useQuery({
+    queryKey: ["plant-alarms-new-count"],
+    enabled: canAccess(roles, "plants"),
+    refetchInterval: 60_000,
+    queryFn: async () => {
+      const { count } = await supabase.from("plant_alarms").select("id", { count: "exact", head: true }).eq("status", "naujas");
+      return count ?? 0;
+    },
+  });
   useChatAlerts(
     canAccess(roles, "chat"),
     () => {
@@ -122,6 +131,7 @@ function AdminLayout() {
               {show("chat") ? <NavItem to="/admin/chat" icon={<MessagesSquare className="h-4 w-4" />} badge={waitingChats.data}>Chat komunikacija</NavItem> : null}
               {show("inquiries") ? <NavItem to="/admin/uzklausos" icon={<Mail className="h-4 w-4" />} badge={newInquiries.data}>Klientų užklausos</NavItem> : null}
               {show("clients") ? <NavItem to="/admin/klientai" icon={<Users className="h-4 w-4" />}>Klientų registras</NavItem> : null}
+              {show("plants") ? <NavItem to="/admin/elektrines" icon={<Sun className="h-4 w-4" />} badge={newAlarms.data}>Elektrinės</NavItem> : null}
               {show("analytics") ? <NavItem to="/admin/analitika" icon={<BarChart3 className="h-4 w-4" />}>Puslapio analitika</NavItem> : null}
             </NavGroup>
           ) : null}

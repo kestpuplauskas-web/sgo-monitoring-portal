@@ -142,6 +142,7 @@ export type Database = {
           partner_id: string | null
           phone: string
           updated_at: string
+          user_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -155,6 +156,7 @@ export type Database = {
           partner_id?: string | null
           phone?: string
           updated_at?: string
+          user_id?: string | null
         }
         Update: {
           city?: string
@@ -167,6 +169,7 @@ export type Database = {
           partner_id?: string | null
           phone?: string
           updated_at?: string
+          user_id?: string | null
         }
         Relationships: [
           {
@@ -561,6 +564,156 @@ export type Database = {
         }
         Relationships: []
       }
+      plant_alarms: {
+        Row: {
+          code: string
+          created_at: string
+          description: string
+          id: string
+          plant_id: string
+          resolved_at: string | null
+          severity: string
+          started_at: string
+          status: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          code?: string
+          created_at?: string
+          description?: string
+          id?: string
+          plant_id: string
+          resolved_at?: string | null
+          severity?: string
+          started_at?: string
+          status?: string
+          title: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          description?: string
+          id?: string
+          plant_id?: string
+          resolved_at?: string | null
+          severity?: string
+          started_at?: string
+          status?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plant_alarms_plant_id_fkey"
+            columns: ["plant_id"]
+            isOneToOne: false
+            referencedRelation: "plants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      plant_daily: {
+        Row: {
+          day: string
+          energy_kwh: number
+          peak_kw: number | null
+          plant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          energy_kwh?: number
+          peak_kw?: number | null
+          plant_id: string
+        }
+        Update: {
+          day?: string
+          energy_kwh?: number
+          peak_kw?: number | null
+          plant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plant_daily_plant_id_fkey"
+            columns: ["plant_id"]
+            isOneToOne: false
+            referencedRelation: "plants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      plants: {
+        Row: {
+          address: string
+          capacity_kw: number
+          city: string
+          client_id: string | null
+          created_at: string
+          current_power_kw: number | null
+          energy_month_kwh: number | null
+          energy_today_kwh: number | null
+          energy_total_kwh: number | null
+          external_id: string
+          id: string
+          inverter_model: string
+          last_seen_at: string | null
+          name: string
+          serial_no: string
+          status: string
+          updated_at: string
+          vendor: string
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string
+          capacity_kw?: number
+          city?: string
+          client_id?: string | null
+          created_at?: string
+          current_power_kw?: number | null
+          energy_month_kwh?: number | null
+          energy_today_kwh?: number | null
+          energy_total_kwh?: number | null
+          external_id?: string
+          id?: string
+          inverter_model?: string
+          last_seen_at?: string | null
+          name: string
+          serial_no?: string
+          status?: string
+          updated_at?: string
+          vendor?: string
+        }
+        Update: {
+          address?: string
+          capacity_kw?: number
+          city?: string
+          client_id?: string | null
+          created_at?: string
+          current_power_kw?: number | null
+          energy_month_kwh?: number | null
+          energy_today_kwh?: number | null
+          energy_total_kwh?: number | null
+          external_id?: string
+          id?: string
+          inverter_model?: string
+          last_seen_at?: string | null
+          name?: string
+          serial_no?: string
+          status?: string
+          updated_at?: string
+          vendor?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plants_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -589,6 +742,11 @@ export type Database = {
     }
     Functions: {
       admin_exists: { Args: Record<PropertyKey, never>; Returns: boolean }
+      client_portal_profile: { Args: Record<PropertyKey, never>; Returns: Json }
+      client_request_help: {
+        Args: { _message: string; _plant_id: string }
+        Returns: string
+      }
       has_any_role: {
         Args: {
           _roles: Database["public"]["Enums"]["app_role"][]
@@ -607,6 +765,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      my_client_id: { Args: Record<PropertyKey, never>; Returns: string }
     }
     Enums: {
       app_role: "admin" | "manager" | "editor" | "partner"
