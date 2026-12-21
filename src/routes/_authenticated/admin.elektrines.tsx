@@ -2,7 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { ChevronRight, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { ChevronRight, Pencil, Plus, Search, Trash2, Eye } from "lucide-react";
+import { ClientPreviewDialog } from "@/components/admin/client-preview-dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { canAccess } from "@/lib/admin-roles";
 import { useMyRoles } from "@/lib/use-my-roles";
@@ -61,6 +62,7 @@ function PlantsPage() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [editing, setEditing] = useState<PlantRow | "new" | null>(null);
   const [removing, setRemoving] = useState<PlantRow | null>(null);
+  const [preview, setPreview] = useState<PlantRow | null>(null);
 
   const plants = useQuery({
     queryKey: ["plants"],
@@ -216,13 +218,14 @@ function PlantsPage() {
       </PageBody>
 
       {opened ? (
-        <Dialog open onOpenChange={(v) => !v && setOpenId(null)}>
+        <Dialog open={!preview} onOpenChange={(v) => !v && setOpenId(null)}>
           <DialogContent className="admin-dialog max-h-[calc(100dvh-24px)] max-w-3xl overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="flex flex-wrap items-center gap-2">{opened.name} <PlantStatusBadge status={opened.status} /></DialogTitle>
               <DialogDescription>{opened.clients?.name ?? "Klientas nepriskirtas"}{opened.city ? ` · ${opened.city}` : ""}</DialogDescription>
             </DialogHeader>
             <div className="grid gap-4">
+              {opened.client_id && me.data?.roles.includes("admin") ? <Button variant="outline" className="h-auto min-h-11 whitespace-normal justify-self-start" onClick={() => setPreview(opened)}><Eye className="h-4 w-4 shrink-0" /> Peržiūrėti kliento akimis</Button> : null}
               <PlantMetrics plant={opened} />
               <ProductionChart plantId={opened.id} />
               <AlarmList plantId={opened.id} staff />
@@ -249,6 +252,8 @@ function PlantsPage() {
           </DialogContent>
         </Dialog>
       ) : null}
+
+      {preview?.client_id ? <ClientPreviewDialog clientId={preview.client_id} name={preview.clients?.name ?? "Klientas"} initialPlantId={preview.id} onClose={() => setPreview(null)} /> : null}
 
       {editing ? <PlantForm plant={editing === "new" ? null : editing} clients={clients.data ?? []} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); refresh(); }} /> : null}
 

@@ -5,6 +5,31 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 // Auth accepts the public host; it forwards /klientas/* to the client portal hostname.
 const SET_PASSWORD_URL = "https://sgo.lt/klientas/slaptazodis";
 
+/** Read-only projection of the selected client's portal; never impersonates their account. */
+export const getClientPortalPreview = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ clientId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: allowed, error: roleError } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    if (roleError || !allowed) throw new Error("Kliento peržiūra prieinama tik administratoriui.");
+    const { data: client, error } = await context.supabase.from("clients")
+      .select("id,name,email,phone,city,partner_id").eq("id", data.clientId).maybeSingle();
+    if (error || !client) throw new Error("Klientas nerastas. Atnaujinkite sąrašą ir bandykite dar kartą.");
+    const [orders, partnerClients, partner] = await Promise.all([
+      context.supabase.from("plan_orders").select("plan_name").eq("client_id", client.id)
+        .neq("status", "atsaukta").order("created_at", { ascending: false }).limit(1).maybeSingle(),
+      context.supabase.from("partner_clients").select("plan_name").eq("client_id", client.id).limit(1).maybeSingle(),
+      client.partner_id ? context.supabase.from("partners").select("company,contact_name,phone,email,city")
+        .eq("id", client.partner_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    ]);
+    if (orders.error || partnerClients.error || partner.error) throw new Error("Nepavyko įkelti kliento savitarnos. Bandykite dar kartą.");
+    return {
+      name: client.name, email: client.email, phone: client.phone, city: client.city,
+      plan: orders.data?.plan_name ?? (partnerClients.data?.plan_name || ""),
+      partner: partner.data,
+    };
+  });
+
 /** Staff-only: gives a registry client a self-service login (invite), or re-sends a password link. */
 export const inviteClientToPortal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

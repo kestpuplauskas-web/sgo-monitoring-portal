@@ -24,3 +24,8 @@
 - [x] Staff can invite a registry client to self-service from the client card.
 - [ ] Stage 2: read live data from inverter manufacturers (Solis first) — waits on the manufacturer API keys from the user.
 - [ ] Plant map and contractor view of plants — not started, to be confirmed with the user.
+
+# Client-eye preview
+- [x] Reuse the client portal in a read-only administrator preview scoped to the selected client.
+- [x] Add preview actions to client and plant cards.
+- [x] Verify role restrictions, client isolation, desktop and phone preview.

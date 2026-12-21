@@ -4,7 +4,9 @@ import { useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { inviteClientToPortal } from "@/lib/client-portal.functions";
 import { toast } from "sonner";
-import { AlertTriangle, Download, Search, ChevronRight } from "lucide-react";
+import { AlertTriangle, Download, Search, ChevronRight, Eye } from "lucide-react";
+import { ClientPreviewDialog } from "@/components/admin/client-preview-dialog";
+import { useMyRoles } from "@/lib/use-my-roles";
 import { supabase } from "@/integrations/supabase/client";
 import { Empty, PageBody, PageHeader, Panel, StatusPill, ltDate } from "@/components/admin/ui";
 import { Input } from "@/components/ui/input";
@@ -159,6 +161,8 @@ function ClientsPage() {
 }
 
 function ClientDialog({ client, partners, onClose, onSave, saving }: { client: ClientRow; partners: PartnerOpt[]; onClose: () => void; onSave: (c: ClientEdit) => void; saving: boolean }) {
+  const me = useMyRoles();
+  const [preview, setPreview] = useState(false);
   const [partnerId, setPartnerId] = useState<string | null>(client.partner_id);
   const options = partners.filter((p) => p.status === "aktyvus" || p.id === client.partner_id);
   const [f, setF] = useState({ name: client.name, phone: client.phone, city: client.city, inverter: client.inverter, notes: client.notes });
@@ -176,7 +180,8 @@ function ClientDialog({ client, partners, onClose, onSave, saving }: { client: C
     onError: (e) => toast.error(e instanceof Error ? e.message : "Nepavyko išsiųsti kvietimo"),
   });
   return (
-    <Dialog open onOpenChange={(v) => !v && onClose()}>
+    <>
+    <Dialog open={!preview} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="admin-dialog max-w-lg">
         <DialogHeader>
           <DialogTitle>{client.name}</DialogTitle>
@@ -201,6 +206,7 @@ function ClientDialog({ client, partners, onClose, onSave, saving }: { client: C
         </div>
         <div className="grid gap-2 rounded-lg border border-border p-3">
           <p className="text-sm font-semibold">Kliento savitarna</p>
+          {me.data?.roles.includes("admin") ? <Button type="button" variant="outline" className="h-auto min-h-11 whitespace-normal" onClick={() => setPreview(true)}><Eye className="h-4 w-4 shrink-0" /> Peržiūrėti kliento akimis</Button> : null}
           <p className="text-xs text-muted-foreground">
             {!client.email ? "Klientas neturi el. pašto adreso, todėl prisijungimo suteikti negalima." : hasAccess ? "Prieiga suteikta – klientas jungiasi savo el. paštu ir mato tik savo elektrinę." : "Klientas dar neturi prisijungimo. Išsiųskite kvietimą – jis susikurs slaptažodį ir matys savo elektrinę."}
           </p>
@@ -228,5 +234,7 @@ function ClientDialog({ client, partners, onClose, onSave, saving }: { client: C
         </div>
       </DialogContent>
     </Dialog>
+    {preview ? <ClientPreviewDialog clientId={client.id} name={client.name} onClose={() => setPreview(false)} /> : null}
+    </>
   );
 }
