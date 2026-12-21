@@ -4,7 +4,10 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import * as XLSX from "xlsx";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { LogOut, Plus, Trash2, Clock, Search, Wrench, Upload, Users, Zap, ShieldCheck, AlertTriangle, Phone, Building2, Receipt, ClipboardList, Download, FileSpreadsheet } from "lucide-react";
+import { LogOut, Plus, Trash2, Clock, Search, Wrench, Upload, Users, Zap, ShieldCheck, AlertTriangle, Phone, Building2, Receipt, ClipboardList, Download, FileSpreadsheet, Pencil } from "lucide-react";
+import { PartnerDetailsDialog } from "@/components/admin/partner-details-dialog";
+import { PartnerWorkDialog } from "@/components/admin/partner-work-dialog";
+import { partnerClientSchema, savePartnerClient } from "@/lib/partner-self-service";
 import { clientStatusLabel, REQUEST_STATUSES } from "@/lib/partner-status";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
@@ -20,6 +23,7 @@ import {
 } from "@/components/ui/alert-dialog";
 
 export const Route = createFileRoute("/_authenticated/partner/portalas")({
+  validateSearch: (s: Record<string, unknown>): { tab?: string; progress?: string } => ({ ...(typeof s["tab"] === "string" ? { tab: s["tab"] } : {}), ...(typeof s["progress"] === "string" ? { progress: s["progress"] } : {}) }),
   head: () => ({ meta: [
     { title: "Partnerio aplinka | SGO" },
     { name: "description", content: "SGO partnerio aplinka: jūsų klientai ir jų SGO planai." },
@@ -65,7 +69,14 @@ function PortalPage() {
   const navigate = useNavigate();
   const [f, setF] = useState(empty);
   const [q, setQ] = useState("");
-  const [tab, setTab] = useState<Tab>("klientai");
+  const search = Route.useSearch();
+  const tab: Tab = navItems.find((n) => n.id === search.tab)?.id ?? "klientai";
+  const setTab = (tab: Tab) => navigate({ to: "/partner/portalas", search: { tab } });
+  const progress = ["nauja", "vykdoma", "atlikta"].includes(search.progress ?? "") ? search.progress : "all";
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [workId, setWorkId] = useState<string | null>(null);
+  const [formError, setFormError] = useState("");
   const [addOpen, setAddOpen] = useState(false);
   const [svcOpen, setSvcOpen] = useState(false);
   const [planFilter, setPlanFilter] = useState("all");
@@ -103,9 +114,14 @@ function PortalPage() {
       return data;
     },
   });
-  const refresh = () => qc.invalidateQueries({ queryKey: ["my-partner-clients"] });
+  const refresh = () => Promise.all(["my-partner-clients", "clients", "client", "plants"].map((key) => qc.invalidateQueries({ queryKey: [key] })));
   const planName = (id: string) => plans.data?.find((p) => p.id === id)?.name ?? "";
 
+  const editClient = useMutation({
+    mutationFn: () => savePartnerClient(editingId!, f),
+    onSuccess: () => { toast.success("Kliento duomenys išsaugoti"); setAddOpen(false); setEditingId(null); setF(empty); refresh(); },
+    onError: () => setFormError("Nepavyko išsaugoti. Patikrinkite duomenis ir ryšį, bandykite dar kartą."),
+  });
   const add = useMutation({
     mutationFn: async () => {
       const { error } = await supabase.from("partner_clients").insert({
@@ -163,8 +179,8 @@ function PortalPage() {
   const alerts = all.filter((c) => c.status === "ispejimas");
   const ql = q.trim().toLowerCase();
   const shown = all.filter((c) => (!ql || [c.name, c.phone, c.city, c.address].some((x) => x.toLowerCase().includes(ql))) && (planFilter === "all" || (planFilter === "none" ? !c.plan_id : c.plan_id === planFilter)));
-  const valid = f.name.trim() && f.phone.trim() && f.city.trim() && !add.isPending;
-  function submit(e: FormEvent) { e.preventDefault(); if (valid) add.mutate(); }
+  const valid = f.name.trim() && f.phone.trim() && f.city.trim() && !add.isPending && !editClient.isPending;
+  function submit(e: FormEvent) { e.preventDefault(); const result = partnerClientSchema.safeParse(f); if (!result.success) { setFormError(result.error.issues[0]?.message ?? "Patikrinkite duomenis."); return; } setFormError(""); if (valid) { if (editingId) editClient.mutate(); else add.mutate(); } }
 
   return (
     <div className="admin-panel min-h-dvh bg-background">
@@ -185,7 +201,7 @@ function PortalPage() {
         </PageBody>
       ) : (
         <div className="mx-auto grid w-full max-w-7xl gap-6 px-4 py-6 sm:px-8 lg:grid-cols-[220px_minmax(0,1fr)]">
-          <nav aria-label="Partnerio meniu" className="-mx-4 flex gap-1 overflow-x-auto px-4 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
+          <nav aria-label="Partnerio meniu" className="flex flex-wrap gap-1 lg:flex-col">
             <p className="hidden px-3 pb-1 text-[11px] font-semibold uppercase text-muted-foreground lg:block">Darbo sritis</p>
             {navItems.slice(0, 3).map((n) => <NavBtn key={n.id} item={n} active={tab === n.id} onClick={() => setTab(n.id)} />)}
             <p className="hidden px-3 pb-1 pt-4 text-[11px] font-semibold uppercase text-muted-foreground lg:block">Mano įmonė</p>
@@ -201,7 +217,7 @@ function PortalPage() {
             {tab === "klientai" ? (
               <>
                 <SectionHead title="Mano klientai" desc="Jūsų klientai ir jiems parinkti SGO planai.">
-                  <Button className="h-11" onClick={() => setAddOpen(true)}><Plus className="mr-2 h-4 w-4" />Pridėti klientą</Button>
+                  <Button className="h-11" onClick={() => { setEditingId(null); setF(empty); setFormError(""); setAddOpen(true); }}><Plus className="mr-2 h-4 w-4" />Pridėti klientą</Button>
                   <Button variant="outline" className="h-11" asChild>
                     <label className="cursor-pointer"><FileSpreadsheet className="mr-2 h-4 w-4" />{importCsv.isPending ? "Importuojama…" : "Įkelti Excel"}<input type="file" accept=".xlsx,.xls,.csv" className="sr-only" onChange={(e) => { const file = e.target.files?.[0]; if (file) importCsv.mutate(file); e.target.value = ""; }} /></label>
                   </Button>
@@ -233,7 +249,8 @@ function PortalPage() {
                       <p className="break-words text-sm text-muted-foreground">{[c.phone, c.email, c.address || c.city, c.power && `${c.power} kW`, c.inverter].filter(Boolean).join(" · ")}</p>
                       <p className="break-words text-xs text-muted-foreground">{[c.serial_no && `S/N ${c.serial_no}`, c.logger_id && `Stebėsenos ID ${c.logger_id}`, c.installed_on && `Įrengta ${c.installed_on}`, c.warranty_until && `Garantija iki ${c.warranty_until}`].filter(Boolean).join(" · ")}</p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button variant="outline" className="h-11" onClick={() => { setEditingId(c.id); setF({ name: c.name, phone: c.phone, email: c.email, city: c.city, address: c.address, power: c.power, inverter: c.inverter, serial_no: c.serial_no, logger_id: c.logger_id, installed_on: c.installed_on ?? "", warranty_until: c.warranty_until ?? "", plan_id: c.plan_id ?? "" }); setFormError(""); setAddOpen(true); }}><Pencil className="h-4 w-4" />Redaguoti</Button>
                       <Select value={c.plan_id ?? ""} onValueChange={(v) => setPlan.mutate({ id: c.id, plan_id: v })}>
                         <SelectTrigger className="h-11 w-[200px]" aria-label="SGO planas"><SelectValue placeholder="Parinkti planą" /></SelectTrigger>
                         <SelectContent>{(plans.data ?? []).map((p) => <SelectItem key={p.id} value={p.id}>{p.name} — {p.price} € {p.period_label}</SelectItem>)}</SelectContent>
@@ -258,6 +275,7 @@ function PortalPage() {
                 <SectionHead title={tab === "gedimai" ? "Mano gedimai" : "Mano darbai"} desc={tab === "gedimai" ? "Užregistruoti gedimai ir stebėsenos pastebėtos klaidos." : "Apžiūrų, diagnostikos ir kitų darbų istorija."}>
                   <Button className="h-11" disabled={all.length === 0} onClick={() => { setSvc({ client_id: "", kind: tab === "gedimai" ? "gedimas" : "apziura", description: "" }); setSvcOpen(true); }}><Plus className="mr-2 h-4 w-4" />{tab === "gedimai" ? "Registruoti gedimą" : "Užsakyti darbą"}</Button>
                 </SectionHead>
+                <div className="flex flex-wrap gap-2" aria-label="Darbų eiga">{[{ value: "all", label: "Visi" }, { value: "nauja", label: "Nauji" }, { value: "vykdoma", label: "Vykdomi" }, { value: "atlikta", label: "Pabaigti" }].map((item) => <Button key={item.value} variant={progress === item.value ? "default" : "outline"} className="h-11" aria-pressed={progress === item.value} onClick={() => navigate({ to: "/partner/portalas", search: { tab, ...(item.value !== "all" ? { progress: item.value } : {}) } })}>{item.label}</Button>)}</div>
                 {tab === "gedimai" && alerts.length > 0 ? (
                   <Panel className="border-destructive/40 p-4">
                     <h2 className="flex items-center gap-2 font-display text-base font-bold"><AlertTriangle className="h-5 w-5 text-destructive" />Pastebėtos klaidos</h2>
@@ -265,13 +283,16 @@ function PortalPage() {
                   </Panel>
                 ) : null}
                 {(() => {
-                  const list = (requests.data ?? []).filter((r) => (tab === "gedimai" ? r.kind === "gedimas" : r.kind !== "gedimas"));
+                  const list = (requests.data ?? []).filter((r) => (tab === "gedimai" ? r.kind === "gedimas" : r.kind !== "gedimas") && (progress === "all" || r.status === progress));
                   if (requests.isLoading) return <Skeleton className="h-24" />;
+                  if (list.length === 0 && progress !== "all") return <Empty title="Šios eigos įrašų nėra">Pasirinkite kitą darbų eigą arba „Visi“.</Empty>;
                   if (list.length === 0) return <Empty title={tab === "gedimai" ? "Gedimų nėra" : "Darbų dar nėra"}>{all.length === 0 ? "Pirmiausia pridėkite klientą." : "Naują užklausą sukursite mygtuku viršuje."}</Empty>;
                   return list.map((r) => (
                     <Panel key={r.id} className="p-4 text-sm">
                       <div className="flex flex-wrap items-center justify-between gap-2"><b>{all.find((c) => c.id === r.client_id)?.name ?? "Klientas"} · {r.kind === "gedimas" ? "Gedimas" : r.kind === "apziura" ? "Apžiūra / diagnostika" : "Kita"}</b><span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-semibold text-primary">{REQUEST_STATUSES[r.status] ?? r.status}</span></div>
                       <p className="mt-1 text-muted-foreground">{r.description}</p>
+                      {r.invoice_number || r.invoice_amount !== null ? <p className="mt-2">Sąskaita: {r.invoice_number || "Nr. nenurodytas"}{r.invoice_amount !== null ? ` · ${r.invoice_amount.toLocaleString("lt-LT", { style: "currency", currency: "EUR" })}` : ""}</p> : null}
+                      <Button variant="outline" className="mt-3 h-11" onClick={() => setWorkId(r.id)}>Eiga ir sąskaita</Button>
                       <p className="mt-1 text-xs text-muted-foreground">{new Date(r.created_at).toLocaleString("lt-LT")}</p>
                     </Panel>
                   ));
@@ -281,14 +302,14 @@ function PortalPage() {
 
             {tab === "saskaitos" ? (
               <>
-                <SectionHead title="Mano sąskaitos" desc="SGO išrašytos sąskaitos ir atsiskaitymai." />
-                <Empty title="Sąskaitų dar nėra">Kai SGO išrašys sąskaitą, ją matysite čia. Klausimai: <a className="text-primary underline" href="mailto:info@sgo.lt">info@sgo.lt</a></Empty>
+                <SectionHead title="Mano sąskaitos" desc="Prie darbų įrašyti jūsų sąskaitų numeriai ir sumos. Sąskaitos dokumentas čia neišrašomas." />
+                {requests.isLoading ? <Skeleton className="h-24" /> : (requests.data ?? []).filter((r) => r.invoice_number || r.invoice_amount !== null).length === 0 ? <Empty title="Sąskaitų dar nėra">Prie darbo pasirinkite „Eiga ir sąskaita“ ir įrašykite sąskaitos duomenis.</Empty> : (requests.data ?? []).filter((r) => r.invoice_number || r.invoice_amount !== null).map((r) => <Panel key={r.id} className="grid gap-2 p-4"><h2 className="font-semibold">{r.invoice_number || "Sąskaita be numerio"}</h2><p className="text-sm text-muted-foreground">{all.find((c) => c.id === r.client_id)?.name ?? "Klientas"} · {r.description}</p><p>{r.invoice_amount !== null ? r.invoice_amount.toLocaleString("lt-LT", { style: "currency", currency: "EUR" }) : "Suma nenurodyta"}</p><Button variant="outline" className="h-11 justify-self-start" onClick={() => setWorkId(r.id)}>Redaguoti sąskaitą</Button></Panel>)}
               </>
             ) : null}
 
             {tab === "rekvizitai" ? (
               <>
-                <SectionHead title="Mano rekvizitai" desc="Jūsų įmonės duomenys SGO sistemoje." />
+                <SectionHead title="Mano rekvizitai" desc="Jūsų įmonės duomenys SGO sistemoje."><Button className="h-11" onClick={() => setDetailsOpen(true)}><Pencil className="h-4 w-4" />Redaguoti rekvizitus</Button></SectionHead>
                 <Panel className="grid gap-4 p-5 sm:grid-cols-2">
                   {[
                     ["Įmonė", partner.data.company], ["Įmonės kodas", partner.data.company_code], ["Kontaktinis asmuo", partner.data.contact_name],
@@ -297,14 +318,16 @@ function PortalPage() {
                     <div key={k}><p className="text-xs text-muted-foreground">{k}</p><p className="font-semibold">{v || "—"}</p></div>
                   ))}
                 </Panel>
-                <p className="text-sm text-muted-foreground">Norite pakeisti rekvizitus? Parašykite <a className="font-semibold text-primary" href="mailto:info@sgo.lt">info@sgo.lt</a> arba skambinkite <a className="font-semibold text-primary" href="tel:+37060606222">+370 606 06222</a>.</p>
+                <p className="text-sm text-muted-foreground">Kontaktinio el. pašto pakeitimas nekeičia jūsų prisijungimo adreso.</p>
               </>
             ) : null}
           </div>
 
+          {detailsOpen ? <PartnerDetailsDialog partner={partner.data} selfService onClose={() => setDetailsOpen(false)} /> : null}
+          {requests.data?.filter((r) => r.id === workId).map((r) => <PartnerWorkDialog key={r.id} work={r} onClose={() => setWorkId(null)} />)}
           <Dialog open={addOpen} onOpenChange={setAddOpen}>
             <DialogContent className="max-h-[90dvh] overflow-y-auto">
-              <DialogHeader><DialogTitle>Pridėti klientą</DialogTitle><DialogDescription>Laukai su * privalomi.</DialogDescription></DialogHeader>
+              <DialogHeader><DialogTitle>{editingId ? "Redaguoti klientą" : "Pridėti klientą"}</DialogTitle><DialogDescription>Laukai su * privalomi.</DialogDescription></DialogHeader>
               <form onSubmit={submit} className="grid gap-3">
                 <div className="grid gap-1.5"><Label htmlFor="cn">Vardas, pavardė / įmonė *</Label><Input id="cn" autoComplete="name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
                 <div className="grid gap-1.5"><Label htmlFor="cp">Telefonas *</Label><Input id="cp" type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></div>
@@ -317,14 +340,15 @@ function PortalPage() {
                 <div className="grid gap-1.5"><Label htmlFor="cl">Stebėsenos ID (Dongle / Logger)</Label><Input id="cl" value={f.logger_id} onChange={(e) => setF({ ...f, logger_id: e.target.value })} /></div>
                 <div className="grid gap-1.5"><Label htmlFor="cd">Įrengimo data</Label><Input id="cd" type="date" value={f.installed_on} onChange={(e) => setF({ ...f, installed_on: e.target.value })} /></div>
                 <div className="grid gap-1.5"><Label htmlFor="cg">Rangovo garantija iki</Label><Input id="cg" type="date" value={f.warranty_until} onChange={(e) => setF({ ...f, warranty_until: e.target.value })} /></div>
-                <div className="grid gap-1.5">
+                {!editingId ? <div className="grid gap-1.5">
                   <Label>SGO planas</Label>
                   <Select value={f.plan_id} onValueChange={(v) => setF({ ...f, plan_id: v })}>
                     <SelectTrigger className="h-11"><SelectValue placeholder="Parinkti planą" /></SelectTrigger>
                     <SelectContent>{(plans.data ?? []).map((p) => <SelectItem key={p.id} value={p.id}>{p.name} — {p.price} € {p.period_label}</SelectItem>)}</SelectContent>
                   </Select>
-                </div>
-                <div className="flex gap-2 pt-2"><Button type="button" variant="outline" className="h-11 flex-1" onClick={() => setAddOpen(false)}>Atšaukti</Button><Button type="submit" className="h-11 flex-1" disabled={!valid}>{add.isPending ? "Saugoma…" : "Pridėti"}</Button></div>
+                </div> : null}
+                {formError ? <p role="alert" className="text-sm text-destructive">{formError}</p> : null}
+                <div className="flex gap-2 pt-2"><Button type="button" variant="outline" className="h-11 flex-1" onClick={() => setAddOpen(false)}>Atšaukti</Button><Button type="submit" className="h-11 flex-1" disabled={!valid}>{add.isPending || editClient.isPending ? "Saugoma…" : editingId ? "Išsaugoti" : "Pridėti"}</Button></div>
               </form>
             </DialogContent>
           </Dialog>

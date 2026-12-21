@@ -372,6 +372,8 @@ export type Database = {
           created_at: string
           description: string
           id: string
+          invoice_amount: number | null
+          invoice_number: string
           kind: string
           partner_id: string
           status: string
@@ -382,6 +384,8 @@ export type Database = {
           created_at?: string
           description: string
           id?: string
+          invoice_amount?: number | null
+          invoice_number?: string
           kind?: string
           partner_id: string
           status?: string
@@ -391,6 +395,8 @@ export type Database = {
           created_at?: string
           description?: string
           id?: string
+          invoice_amount?: number | null
+          invoice_number?: string
           kind?: string
           partner_id?: string
           status?: string
@@ -785,6 +791,26 @@ export type Database = {
         Returns: string
       }
       my_client_id: { Args: Record<PropertyKey, never>; Returns: string }
+      update_my_partner_details: {
+        Args: {
+          p_city: string
+          p_company: string
+          p_company_code: string
+          p_contact_name: string
+          p_email: string
+          p_phone: string
+        }
+        Returns: string
+      }
+      update_my_partner_work: {
+        Args: {
+          p_id: string
+          p_invoice_amount?: number
+          p_invoice_number: string
+          p_status: string
+        }
+        Returns: string
+      }
     }
     Enums: {
       app_role: "admin" | "manager" | "editor" | "partner"

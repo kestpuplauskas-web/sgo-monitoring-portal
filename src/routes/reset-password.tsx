@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { AuthShell } from "@/components/admin/AuthShell";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { passwordErrorMessage } from "@/lib/password-errors";
 
@@ -62,11 +62,11 @@ function ResetPasswordPage() {
 
   return <AuthShell title="Atkurkite slaptažodį" subtitle="Nustatykite naują SGO partnerio paskyros slaptažodį.">
     {status === "checking" ? <p role="status" className="text-sm text-muted-foreground">Tikrinama atkūrimo nuoroda…</p> : status === "invalid" ? <div className="grid gap-4">
-      <p role="alert" className="text-sm text-destructive">Nuoroda negalioja arba jau panaudota. Paprašykite administratoriaus išsiųsti naują slaptažodžio atkūrimo nuorodą.</p>
+      <p role="alert" className="text-sm text-destructive">Nuoroda negalioja arba jau panaudota. Partnerių prisijungime pasirinkite „Pamiršau slaptažodį“ ir paprašykite naujos nuorodos.</p>
       <Button variant="outline" asChild className="h-11"><Link to="/partner">Grįžti į partnerių prisijungimą</Link></Button>
     </div> : <form onSubmit={submit} className="grid gap-4">
-      <div className="grid gap-2"><Label htmlFor="new-password">Naujas slaptažodis</Label><Input id="new-password" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} aria-describedby="password-hint" required /><p id="password-hint" className="text-xs text-muted-foreground">Bent 8 simboliai. Rinkitės ilgą, unikalų slaptažodį.</p></div>
-      <div className="grid gap-2"><Label htmlFor="confirm-password">Pakartokite slaptažodį</Label><Input id="confirm-password" type="password" autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required /></div>
+      <div className="grid gap-2"><Label htmlFor="new-password">Naujas slaptažodis</Label><PasswordInput id="new-password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} aria-describedby="password-hint" required /><p id="password-hint" className="text-xs text-muted-foreground">Bent 8 simboliai. Rinkitės ilgą, unikalų slaptažodį.</p></div>
+      <div className="grid gap-2"><Label htmlFor="confirm-password">Pakartokite slaptažodį</Label><PasswordInput id="confirm-password" autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required /></div>
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
       <Button type="submit" className="h-11" disabled={busy || !password || !confirmation}>{busy ? "Saugoma…" : "Išsaugoti ir prisijungti"}</Button>
     </form>}

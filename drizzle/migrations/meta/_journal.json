@@ -85,6 +85,20 @@
       "when": 1797846802797,
       "tag": "0011_solis_connection_credentials",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797852332593,
+      "tag": "0012_partner_self_service_updates",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797852441275,
+      "tag": "0013_optional_partner_invoice_amount",
+      "breakpoints": true
     }
   ]
 }

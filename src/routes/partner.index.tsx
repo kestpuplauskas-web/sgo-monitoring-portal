@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { classifyPasswordError, passwordErrorMessage } from "@/lib/password-errors";
+import { PasswordInput } from "@/components/ui/password-input";
+import { authRedirectOrigin } from "@/lib/hosts";
 
 export const Route = createFileRoute("/partner/")({
   head: () => ({ meta: [
@@ -21,11 +23,23 @@ export const Route = createFileRoute("/partner/")({
 
 function PartnerPage() {
   const navigate = useNavigate();
-  const [mode, setMode] = useState<"register" | "login">("register");
+  const [mode, setMode] = useState<"register" | "login">("login");
   const [f, setF] = useState({ company: "", company_code: "", full_name: "", phone: "", city: "", email: "", password: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
+
+  async function forgotPassword() {
+    if (!emailOk || busy) return;
+    setBusy(true); setError(""); setResetSent(false);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(f.email.trim(), { redirectTo: `${authRedirectOrigin()}/reset-password` });
+      if (error) throw error;
+      setResetSent(true);
+    } catch { setError("Nepavyko išsiųsti atkūrimo nuorodos. Pabandykite po kelių minučių."); }
+    finally { setBusy(false); }
+  }
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => { if (data.user) navigate({ to: "/partner/portalas", replace: true }); });
@@ -109,11 +123,13 @@ function PartnerPage() {
                 <div className="grid gap-1.5"><Label htmlFor="e">El. paštas *</Label><Input id="e" type="email" autoComplete="email" value={f.email} onChange={set("email")} /></div>
                 <div className="grid gap-1.5">
                   <Label htmlFor="p">Slaptažodis *</Label>
-                  <Input id="p" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} value={f.password} onChange={set("password")} />
+                  <PasswordInput id="p" autoComplete={mode === "login" ? "current-password" : "new-password"} value={f.password} onChange={set("password")} />
                   {mode === "register" ? <p className="text-xs text-muted-foreground">Bent 8 simboliai, geriausia — unikalus.</p> : null}
                 </div>
                 {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
+                {resetSent ? <p role="status" className="text-sm text-primary">Jei šiuo el. paštu yra paskyra, gausite slaptažodžio atkūrimo nuorodą. Patikrinkite ir šlamšto aplanką.</p> : null}
                 <Button type="submit" className="h-11" disabled={!valid || busy}>{busy ? "Palaukite…" : mode === "register" ? "Tapti partneriu" : "Prisijungti"}</Button>
+                {mode === "login" ? <div><Button type="button" variant="ghost" className="h-11 w-full" disabled={!emailOk || busy} onClick={forgotPassword}>Pamiršau slaptažodį</Button><p className="text-xs text-muted-foreground">Įrašykite el. paštą ir paprašykite atkūrimo nuorodos.</p></div> : null}
               </form>
             </>
           )}

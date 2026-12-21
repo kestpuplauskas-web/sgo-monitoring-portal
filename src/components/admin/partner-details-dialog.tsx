@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 import { partnerDetailsSchema, savePartnerDetails, type PartnerDetails } from "@/lib/partner-details";
+import { saveOwnPartnerDetails } from "@/lib/partner-self-service";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,12 +19,12 @@ const fields = [
   { key: "city", label: "Miestas", type: "text", autoComplete: "address-level2" },
 ] as const;
 
-export function PartnerDetailsDialog({ partner, onClose }: { partner: PartnerDetails & { id: string }; onClose: () => void }) {
+export function PartnerDetailsDialog({ partner, onClose, selfService = false }: { partner: PartnerDetails & { id: string }; onClose: () => void; selfService?: boolean }) {
   const [form, setForm] = useState<PartnerDetails>({ company: partner.company, company_code: partner.company_code, contact_name: partner.contact_name, email: partner.email, phone: partner.phone, city: partner.city, notes: partner.notes });
   const [errors, setErrors] = useState<Partial<Record<keyof PartnerDetails, string>>>({});
   const qc = useQueryClient();
   const save = useMutation({
-    mutationFn: () => savePartnerDetails(partner.id, form),
+    mutationFn: async () => { if (selfService) await saveOwnPartnerDetails(form); else await savePartnerDetails(partner.id, form); },
     onSuccess: async () => {
       await Promise.all(["partners", "partners-options", "my-partner"].map((key) => qc.invalidateQueries({ queryKey: [key] })));
       toast.success("Rangovo rekvizitai išsaugoti");
@@ -55,7 +56,7 @@ export function PartnerDetailsDialog({ partner, onClose }: { partner: PartnerDet
             <Input id={`partner-edit-${field.key}`} type={field.type} autoComplete={field.autoComplete} value={form[field.key]} required={field.key === "company"} aria-invalid={!!errors[field.key]} aria-describedby={errors[field.key] ? `partner-error-${field.key}` : undefined} onBlur={() => validate(field.key)} onChange={(event) => setForm({ ...form, [field.key]: event.target.value })} />
             {field.key === "company" || field.key === "email" ? <p id={`partner-error-${field.key}`} aria-live="polite" className="min-h-5 text-sm text-destructive">{errors[field.key] || ""}</p> : null}
           </div>)}
-          <div className="grid gap-1.5"><Label htmlFor="partner-edit-notes">Vidinės pastabos</Label><Textarea id="partner-edit-notes" rows={3} value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} /></div>
+          {!selfService ? <div className="grid gap-1.5"><Label htmlFor="partner-edit-notes">Vidinės pastabos</Label><Textarea id="partner-edit-notes" rows={3} value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} /></div> : null}
         </fieldset>
         {save.isError ? <p role="alert" className="text-sm text-destructive">Duomenys neišsaugoti. Patikrinkite ryšį ir bandykite dar kartą.</p> : null}
         <DialogFooter className="gap-2">
