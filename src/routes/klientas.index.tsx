@@ -6,6 +6,7 @@ import { AuthShell } from "@/components/admin/AuthShell";
 import { ClientPortal } from "@/components/plants/client-portal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 
 const SGO_PHONE = "+370 606 06222";
@@ -81,7 +82,7 @@ function LoginForm() {
         {mode === "login" ? (
           <div className="grid gap-2">
             <Label htmlFor="cl-password">Slaptažodis</Label>
-            <Input id="cl-password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+            <PasswordInput id="cl-password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
           </div>
         ) : null}
         {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}

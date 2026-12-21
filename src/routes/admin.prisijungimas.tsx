@@ -7,6 +7,7 @@ import { canAccess, type AppRole } from "@/lib/admin-roles";
 import { AuthShell } from "@/components/admin/AuthShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 
 export const Route = createFileRoute("/admin/prisijungimas")({
@@ -101,9 +102,8 @@ function LoginPage() {
         {mode !== "forgot" ? (
           <div className="grid gap-2">
             <Label htmlFor="password">Slaptažodis</Label>
-            <Input
+            <PasswordInput
               id="password"
-              type="password"
               autoComplete={mode === "setup" ? "new-password" : "current-password"}
               required
               value={password}

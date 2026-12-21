@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { canAccess, type AppRole } from "@/lib/admin-roles";
 import { AuthShell } from "@/components/admin/AuthShell";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { passwordErrorMessage } from "@/lib/password-errors";
 
@@ -70,12 +70,12 @@ function SetPasswordPage() {
         <form onSubmit={submit} className="grid gap-4">
           <div className="grid gap-2">
             <Label htmlFor="pw">Naujas slaptažodis</Label>
-            <Input id="pw" type="password" autoComplete="new-password" aria-describedby="pw-hint" value={pw} onChange={(e) => setPw(e.target.value)} />
+            <PasswordInput id="pw" autoComplete="new-password" aria-describedby="pw-hint" value={pw} onChange={(e) => setPw(e.target.value)} />
             <p id="pw-hint" className="text-xs text-muted-foreground">Bent 8 simboliai. Rinkitės ilgą, unikalų slaptažodį, nenaudojamą kitose paskyrose.</p>
           </div>
           <div className="grid gap-2">
             <Label htmlFor="pw2">Pakartokite slaptažodį</Label>
-            <Input id="pw2" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} />
+            <PasswordInput id="pw2" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} />
           </div>
           {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
           <Button type="submit" disabled={busy || !pw || !pw2} className="h-11 rounded-full font-semibold">
