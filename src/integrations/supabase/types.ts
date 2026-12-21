@@ -420,6 +420,8 @@ export type Database = {
       }
       partners: {
         Row: {
+          accounting_email: string
+          address: string
           city: string
           company: string
           company_code: string
@@ -431,9 +433,12 @@ export type Database = {
           phone: string
           status: string
           user_id: string | null
+          vat_code: string
         }
         ComputedFields: never
         Insert: {
+          accounting_email?: string
+          address?: string
           city?: string
           company?: string
           company_code?: string
@@ -445,8 +450,11 @@ export type Database = {
           phone?: string
           status?: string
           user_id?: string | null
+          vat_code?: string
         }
         Update: {
+          accounting_email?: string
+          address?: string
           city?: string
           company?: string
           company_code?: string
@@ -458,6 +466,7 @@ export type Database = {
           phone?: string
           status?: string
           user_id?: string | null
+          vat_code?: string
         }
         Relationships: []
       }
@@ -799,6 +808,20 @@ export type Database = {
           p_contact_name: string
           p_email: string
           p_phone: string
+        }
+        Returns: string
+      }
+      update_my_partner_details_v2: {
+        Args: {
+          p_accounting_email: string
+          p_address: string
+          p_city: string
+          p_company: string
+          p_company_code: string
+          p_contact_name: string
+          p_email: string
+          p_phone: string
+          p_vat_code: string
         }
         Returns: string
       }

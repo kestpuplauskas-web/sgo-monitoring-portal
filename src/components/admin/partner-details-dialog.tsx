@@ -13,14 +13,17 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 const fields = [
   { key: "company", label: "Įmonės pavadinimas *", type: "text", autoComplete: "organization" },
   { key: "company_code", label: "Įmonės kodas", type: "text", autoComplete: "off" },
-  { key: "contact_name", label: "Kontaktinis asmuo", type: "text", autoComplete: "name" },
-  { key: "email", label: "Kontaktinis el. paštas", type: "email", autoComplete: "email" },
-  { key: "phone", label: "Telefonas", type: "tel", autoComplete: "tel" },
+  { key: "vat_code", label: "PVM mokėtojo kodas", type: "text", autoComplete: "off" },
   { key: "city", label: "Miestas", type: "text", autoComplete: "address-level2" },
+  { key: "address", label: "Įmonės adresas", type: "text", autoComplete: "street-address" },
+  { key: "contact_name", label: "Kontaktinis asmuo", type: "text", autoComplete: "name" },
+  { key: "phone", label: "Telefonas", type: "tel", autoComplete: "tel" },
+  { key: "email", label: "Kontaktinis el. paštas", type: "email", autoComplete: "email" },
+  { key: "accounting_email", label: "Buhalterijos el. paštas", type: "email", autoComplete: "email" },
 ] as const;
 
 export function PartnerDetailsDialog({ partner, onClose, selfService = false }: { partner: PartnerDetails & { id: string }; onClose: () => void; selfService?: boolean }) {
-  const [form, setForm] = useState<PartnerDetails>({ company: partner.company, company_code: partner.company_code, contact_name: partner.contact_name, email: partner.email, phone: partner.phone, city: partner.city, notes: partner.notes });
+  const [form, setForm] = useState<PartnerDetails>({ company: partner.company, company_code: partner.company_code, vat_code: partner.vat_code, contact_name: partner.contact_name, email: partner.email, accounting_email: partner.accounting_email, phone: partner.phone, city: partner.city, address: partner.address, notes: partner.notes });
   const [errors, setErrors] = useState<Partial<Record<keyof PartnerDetails, string>>>({});
   const qc = useQueryClient();
   const save = useMutation({
@@ -54,7 +57,7 @@ export function PartnerDetailsDialog({ partner, onClose, selfService = false }: 
           {fields.map((field) => <div key={field.key} className="grid gap-1.5">
             <Label htmlFor={`partner-edit-${field.key}`}>{field.label}</Label>
             <Input id={`partner-edit-${field.key}`} type={field.type} autoComplete={field.autoComplete} value={form[field.key]} required={field.key === "company"} aria-invalid={!!errors[field.key]} aria-describedby={errors[field.key] ? `partner-error-${field.key}` : undefined} onBlur={() => validate(field.key)} onChange={(event) => setForm({ ...form, [field.key]: event.target.value })} />
-            {field.key === "company" || field.key === "email" ? <p id={`partner-error-${field.key}`} aria-live="polite" className="min-h-5 text-sm text-destructive">{errors[field.key] || ""}</p> : null}
+            {errors[field.key] || field.key === "company" || field.key === "email" ? <p id={`partner-error-${field.key}`} aria-live="polite" className="min-h-5 text-sm text-destructive">{errors[field.key] || ""}</p> : null}
           </div>)}
           {!selfService ? <div className="grid gap-1.5"><Label htmlFor="partner-edit-notes">Vidinės pastabos</Label><Textarea id="partner-edit-notes" rows={3} value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} /></div> : null}
         </fieldset>

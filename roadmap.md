@@ -34,6 +34,9 @@
 - [x] Add encrypted, administrator-only credential storage and settings form.
 - [x] Verify role restrictions, encrypted saving and connection-check handling in tests, and phone layout in the browser. Live Solis check waits on real user credentials.
 
+# Partner billing details
+- [x] Add company address, VAT payer code and accounting email to administrator and partner details, with safe saving and focused checks.
+
 # Partner self-service improvements
 - [x] Visible password and self-service recovery on partner sign-in and recovery forms.
 - [x] Edit own clients and company details without changing ownership or account access.

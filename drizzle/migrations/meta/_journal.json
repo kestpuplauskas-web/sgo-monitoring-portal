@@ -99,6 +99,13 @@
       "when": 1797852441275,
       "tag": "0013_optional_partner_invoice_amount",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797856931257,
+      "tag": "0014_add_partner_billing_details",
+      "breakpoints": true
     }
   ]
 }

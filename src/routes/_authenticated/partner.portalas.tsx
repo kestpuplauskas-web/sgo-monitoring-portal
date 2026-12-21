@@ -312,10 +312,11 @@ function PortalPage() {
                 <SectionHead title="Mano rekvizitai" desc="Jūsų įmonės duomenys SGO sistemoje."><Button className="h-11" onClick={() => setDetailsOpen(true)}><Pencil className="h-4 w-4" />Redaguoti rekvizitus</Button></SectionHead>
                 <Panel className="grid gap-4 p-5 sm:grid-cols-2">
                   {[
-                    ["Įmonė", partner.data.company], ["Įmonės kodas", partner.data.company_code], ["Kontaktinis asmuo", partner.data.contact_name],
-                    ["Telefonas", partner.data.phone], ["El. paštas", partner.data.email], ["Miestas", partner.data.city],
+                    ["Įmonė", partner.data.company], ["Įmonės kodas", partner.data.company_code], ["PVM mokėtojo kodas", partner.data.vat_code],
+                    ["Miestas", partner.data.city], ["Įmonės adresas", partner.data.address], ["Kontaktinis asmuo", partner.data.contact_name],
+                    ["Telefonas", partner.data.phone], ["Kontaktinis el. paštas", partner.data.email], ["Buhalterijos el. paštas", partner.data.accounting_email],
                   ].map(([k, v]) => (
-                    <div key={k}><p className="text-xs text-muted-foreground">{k}</p><p className="font-semibold">{v || "—"}</p></div>
+                    <div key={k}><p className="text-xs text-muted-foreground">{k}</p><p className="break-words font-semibold">{v || "—"}</p></div>
                   ))}
                 </Panel>
                 <p className="text-sm text-muted-foreground">Kontaktinio el. pašto pakeitimas nekeičia jūsų prisijungimo adreso.</p>

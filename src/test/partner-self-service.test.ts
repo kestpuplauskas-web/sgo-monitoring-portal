@@ -18,9 +18,13 @@ describe("Partner self-service", () => {
     expect(partnerClientSchema.safeParse({ ...client, power: "-2" }).success).toBe(false);
     expect(partnerClientSchema.safeParse({ ...client, power: "abc" }).success).toBe(false);
   });
-  it("self details never sends status, user ID or internal notes", async () => {
-    await saveOwnPartnerDetails({ company: "Įmonė", company_code: "1", contact_name: "Asmuo", email: "", phone: "123", city: "Kaunas", notes: "private" });
-    expect(mocks.rpc).toHaveBeenCalledWith("update_my_partner_details", { p_company: "Įmonė", p_company_code: "1", p_contact_name: "Asmuo", p_email: "", p_phone: "123", p_city: "Kaunas" });
+  it("self details saves billing fields without sending status, user ID or internal notes", async () => {
+    await saveOwnPartnerDetails({ company: "Įmonė", company_code: "1", vat_code: "LT100000000", contact_name: "Asmuo", email: "", accounting_email: "buhalterija@example.com", phone: "123", city: "Kaunas", address: "Įmonės g. 1", notes: "private" });
+    expect(mocks.rpc).toHaveBeenCalledWith("update_my_partner_details_v2", { p_company: "Įmonė", p_company_code: "1", p_contact_name: "Asmuo", p_email: "", p_phone: "123", p_city: "Kaunas", p_address: "Įmonės g. 1", p_vat_code: "LT100000000", p_accounting_email: "buhalterija@example.com" });
+  });
+  it("rejects an invalid accounting email before saving", async () => {
+    await expect(saveOwnPartnerDetails({ company: "Įmonė", company_code: "1", vat_code: "", contact_name: "Asmuo", email: "", accounting_email: "neteisingas", phone: "123", city: "Kaunas", address: "", notes: "private" })).rejects.toThrow();
+    expect(mocks.rpc).not.toHaveBeenCalled();
   });
   it("saves progress and invoice with a decimal comma", async () => {
     await savePartnerWork("work", { status: "atlikta", invoice_number: " SGO-1 ", invoice_amount: "120,50" });

@@ -19,7 +19,7 @@ export async function savePartnerClient(id: string, details: PartnerClientDetail
 }
 export async function saveOwnPartnerDetails(details: PartnerDetails) {
   const d = partnerDetailsSchema.parse(details);
-  const { error } = await supabase.rpc("update_my_partner_details", { p_company: d.company, p_company_code: d.company_code, p_contact_name: d.contact_name, p_email: d.email, p_phone: d.phone, p_city: d.city });
+  const { error } = await supabase.rpc("update_my_partner_details_v2", { p_company: d.company, p_company_code: d.company_code, p_contact_name: d.contact_name, p_email: d.email, p_phone: d.phone, p_city: d.city, p_address: d.address, p_vat_code: d.vat_code, p_accounting_email: d.accounting_email });
   if (error) throw error;
 }
 export const partnerWorkSchema = z.object({

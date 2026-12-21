@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ from: vi.fn(), update: vi.fn(), eq: vi.fn(), select: vi.fn(), single: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: mocks.from } }));
 import { savePartnerDetails } from "@/lib/partner-details";
-const details = { company: "MB Konstrima", company_code: "123456789", contact_name: "Rimas", email: "rangovas@example.com", phone: "+37060000000", city: "Kaunas", notes: "Atnaujinti rekvizitai" };
+const details = { company: "MB Konstrima", company_code: "123456789", vat_code: "LT123456789", contact_name: "Rimas", email: "rangovas@example.com", accounting_email: "buhalterija@example.com", phone: "+37060000000", city: "Kaunas", address: "Laisvės al. 1, Kaunas", notes: "Atnaujinti rekvizitai" };
 describe("Contractor details editing", () => {
   beforeEach(() => {
     vi.resetAllMocks();

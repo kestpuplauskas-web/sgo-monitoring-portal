@@ -177,7 +177,7 @@ function PartnersPage() {
                         <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", statusClass[p.status] ?? "bg-muted")}>{statusLabel(p.status)}</span>
                       </div>
                       <p className="mt-1 break-words text-sm text-muted-foreground">
-                        {[p.contact_name, p.email, p.phone, p.city, p.company_code && `Įm. kodas ${p.company_code}`].filter(Boolean).join(" · ")}
+                        {[p.contact_name, p.email, p.phone, p.city, p.address, p.company_code && `Įm. kodas ${p.company_code}`, p.vat_code && `PVM kodas ${p.vat_code}`, p.accounting_email && `Buhalterija: ${p.accounting_email}`].filter(Boolean).join(" · ")}
                       </p>
                       <p className="mt-1 text-xs text-muted-foreground">Registruotas {ltDate(p.created_at, false)}</p>
                     </div>
