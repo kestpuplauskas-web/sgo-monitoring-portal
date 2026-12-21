@@ -227,6 +227,25 @@ export type Database = {
         }
         Relationships: []
       }
+      inverter_connections: {
+        Row: {
+          encrypted_credentials: string
+          updated_at: string
+          vendor: string
+        }
+        ComputedFields: never
+        Insert: {
+          encrypted_credentials: string
+          updated_at?: string
+          vendor: string
+        }
+        Update: {
+          encrypted_credentials?: string
+          updated_at?: string
+          vendor?: string
+        }
+        Relationships: []
+      }
       page_views: {
         Row: {
           created_at: string

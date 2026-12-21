@@ -29,3 +29,7 @@
 - [x] Reuse the client portal in a read-only administrator preview scoped to the selected client.
 - [x] Add preview actions to client and plant cards.
 - [x] Verify role restrictions, client isolation, desktop and phone preview.
+
+# Solis credentials
+- [x] Add encrypted, administrator-only credential storage and settings form.
+- [x] Verify role restrictions, encrypted saving and connection-check handling in tests, and phone layout in the browser. Live Solis check waits on real user credentials.

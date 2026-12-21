@@ -27,6 +27,7 @@ import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authentic
 import { Route as AuthenticatedAdminAnalitikaRouteImport } from './routes/_authenticated/admin.analitika'
 import { Route as AuthenticatedAdminChatRouteImport } from './routes/_authenticated/admin.chat'
 import { Route as AuthenticatedAdminElektrinesRouteImport } from './routes/_authenticated/admin.elektrines'
+import { Route as AuthenticatedAdminIntegracijosRouteImport } from './routes/_authenticated/admin.integracijos'
 import { Route as AuthenticatedAdminKainodaraRouteImport } from './routes/_authenticated/admin.kainodara'
 import { Route as AuthenticatedAdminKlientaiRouteImport } from './routes/_authenticated/admin.klientai'
 import { Route as AuthenticatedAdminPartneriaiRouteImport } from './routes/_authenticated/admin.partneriai'
@@ -134,6 +135,12 @@ const AuthenticatedAdminElektrinesRoute =
     path: '/elektrines',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
+const AuthenticatedAdminIntegracijosRoute =
+  AuthenticatedAdminIntegracijosRouteImport.update({
+    id: '/integracijos',
+    path: '/integracijos',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
 const AuthenticatedAdminKainodaraRoute =
   AuthenticatedAdminKainodaraRouteImport.update({
     id: '/kainodara',
@@ -236,6 +243,7 @@ export interface FileRoutesByFullPath {
   '/admin/analitika': typeof AuthenticatedAdminAnalitikaRoute
   '/admin/chat': typeof AuthenticatedAdminChatRoute
   '/admin/elektrines': typeof AuthenticatedAdminElektrinesRoute
+  '/admin/integracijos': typeof AuthenticatedAdminIntegracijosRoute
   '/admin/kainodara': typeof AuthenticatedAdminKainodaraRoute
   '/admin/klientai': typeof AuthenticatedAdminKlientaiRoute
   '/admin/partneriai': typeof AuthenticatedAdminPartneriaiRoute
@@ -269,6 +277,7 @@ export interface FileRoutesByTo {
   '/admin/analitika': typeof AuthenticatedAdminAnalitikaRoute
   '/admin/chat': typeof AuthenticatedAdminChatRoute
   '/admin/elektrines': typeof AuthenticatedAdminElektrinesRoute
+  '/admin/integracijos': typeof AuthenticatedAdminIntegracijosRoute
   '/admin/kainodara': typeof AuthenticatedAdminKainodaraRoute
   '/admin/klientai': typeof AuthenticatedAdminKlientaiRoute
   '/admin/partneriai': typeof AuthenticatedAdminPartneriaiRoute
@@ -305,6 +314,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/analitika': typeof AuthenticatedAdminAnalitikaRoute
   '/_authenticated/admin/chat': typeof AuthenticatedAdminChatRoute
   '/_authenticated/admin/elektrines': typeof AuthenticatedAdminElektrinesRoute
+  '/_authenticated/admin/integracijos': typeof AuthenticatedAdminIntegracijosRoute
   '/_authenticated/admin/kainodara': typeof AuthenticatedAdminKainodaraRoute
   '/_authenticated/admin/klientai': typeof AuthenticatedAdminKlientaiRoute
   '/_authenticated/admin/partneriai': typeof AuthenticatedAdminPartneriaiRoute
@@ -341,6 +351,7 @@ export interface FileRouteTypes {
     | '/admin/analitika'
     | '/admin/chat'
     | '/admin/elektrines'
+    | '/admin/integracijos'
     | '/admin/kainodara'
     | '/admin/klientai'
     | '/admin/partneriai'
@@ -374,6 +385,7 @@ export interface FileRouteTypes {
     | '/admin/analitika'
     | '/admin/chat'
     | '/admin/elektrines'
+    | '/admin/integracijos'
     | '/admin/kainodara'
     | '/admin/klientai'
     | '/admin/partneriai'
@@ -409,6 +421,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/analitika'
     | '/_authenticated/admin/chat'
     | '/_authenticated/admin/elektrines'
+    | '/_authenticated/admin/integracijos'
     | '/_authenticated/admin/kainodara'
     | '/_authenticated/admin/klientai'
     | '/_authenticated/admin/partneriai'
@@ -577,6 +590,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminElektrinesRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/_authenticated/admin/integracijos': {
+      id: '/_authenticated/admin/integracijos'
+      path: '/integracijos'
+      fullPath: '/admin/integracijos'
+      preLoaderRoute: typeof AuthenticatedAdminIntegracijosRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/_authenticated/admin/kainodara': {
       id: '/_authenticated/admin/kainodara'
       path: '/kainodara'
@@ -689,6 +709,7 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminAnalitikaRoute: typeof AuthenticatedAdminAnalitikaRoute
   AuthenticatedAdminChatRoute: typeof AuthenticatedAdminChatRoute
   AuthenticatedAdminElektrinesRoute: typeof AuthenticatedAdminElektrinesRoute
+  AuthenticatedAdminIntegracijosRoute: typeof AuthenticatedAdminIntegracijosRoute
   AuthenticatedAdminKainodaraRoute: typeof AuthenticatedAdminKainodaraRoute
   AuthenticatedAdminKlientaiRoute: typeof AuthenticatedAdminKlientaiRoute
   AuthenticatedAdminPartneriaiRoute: typeof AuthenticatedAdminPartneriaiRoute
@@ -704,6 +725,7 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminAnalitikaRoute: AuthenticatedAdminAnalitikaRoute,
   AuthenticatedAdminChatRoute: AuthenticatedAdminChatRoute,
   AuthenticatedAdminElektrinesRoute: AuthenticatedAdminElektrinesRoute,
+  AuthenticatedAdminIntegracijosRoute: AuthenticatedAdminIntegracijosRoute,
   AuthenticatedAdminKainodaraRoute: AuthenticatedAdminKainodaraRoute,
   AuthenticatedAdminKlientaiRoute: AuthenticatedAdminKlientaiRoute,
   AuthenticatedAdminPartneriaiRoute: AuthenticatedAdminPartneriaiRoute,

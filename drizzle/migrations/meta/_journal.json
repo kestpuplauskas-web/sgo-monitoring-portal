@@ -78,6 +78,13 @@
       "when": 1797843200664,
       "tag": "0010_plants_monitoring_client_portal",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797846802797,
+      "tag": "0011_solis_connection_credentials",
+      "breakpoints": true
     }
   ]
 }

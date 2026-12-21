@@ -38,6 +38,7 @@ const ADMIN_PORTAL: Portal = {
     "kainodara",
     "straipsniai",
     "vartotojai",
+    "integracijos",
     "slaptazodis",
   ]),
 };

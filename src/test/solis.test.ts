@@ -1,0 +1,20 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+const mocks = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn(), upsert: vi.fn(), encrypt: vi.fn(), decrypt: vi.fn(), check: vi.fn() }));
+vi.mock('@tanstack/react-start', () => ({ createServerFn: () => { const b = { middleware: () => b, inputValidator: () => b, handler: (h: unknown) => h }; return b; } }));
+vi.mock('@/integrations/supabase/auth-middleware', () => ({ requireSupabaseAuth: {} }));
+vi.mock('@/integrations/supabase/client.server', () => ({ supabaseAdmin: mocks }));
+vi.mock('@/lib/solis.server', () => ({ encryptCredentials: mocks.encrypt, decryptCredentials: mocks.decrypt, checkSolis: mocks.check }));
+import { solisConnection } from '@/lib/solis.functions';
+import { canAccess } from '@/lib/admin-roles';
+const handler = solisConnection as unknown as (i: { data: { action: string; keyId?: string; keySecret?: string }; context: { supabase: typeof mocks; userId: string } }) => Promise<unknown>;
+const run = (action: string) => handler({ data: { action, keyId: 'test-only-id', keySecret: 'test-only-value' }, context: { supabase: mocks, userId: 'admin' } });
+describe('Solis administrator credential rules', () => {
+  beforeEach(() => { vi.resetAllMocks(); mocks.rpc.mockResolvedValue({ data: true }); mocks.encrypt.mockResolvedValue('encrypted'); mocks.upsert.mockResolvedValue({ error: null }); mocks.from.mockReturnValue({ upsert: mocks.upsert, select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: { vendor: 'solis', encrypted_credentials: 'encrypted' } }) }) }) }); });
+  it('denies manager and partner menu access', () => { expect(canAccess(['manager'], 'integrations')).toBe(false); expect(canAccess(['partner'], 'integrations')).toBe(false); expect(canAccess(['admin'], 'integrations')).toBe(true); });
+  it('rejects non-admin before touching credentials', async () => { mocks.rpc.mockResolvedValue({ data: false }); await expect(run('save')).rejects.toThrow('tik administratoriui'); expect(mocks.from).not.toHaveBeenCalled(); });
+  it('fails closed on role-check errors', async () => { mocks.rpc.mockResolvedValue({ data: true, error: {} }); await expect(run('test')).rejects.toThrow('tik administratoriui'); expect(mocks.from).not.toHaveBeenCalled(); });
+  it('saves ciphertext only and returns no credentials', async () => { const result = await run('save'); expect(mocks.upsert).toHaveBeenCalledWith(expect.objectContaining({ vendor: 'solis', encrypted_credentials: 'encrypted' })); expect(JSON.stringify(result)).not.toContain('test-only'); });
+  it('reports saving failures instead of success', async () => { mocks.upsert.mockResolvedValue({ error: {} }); await expect(run('save')).rejects.toThrow('Nepavyko išsaugoti'); });
+  it('status never returns stored ciphertext', async () => { expect(await run('status')).toEqual({ configured: true, ok: true, message: '' }); expect(mocks.decrypt).not.toHaveBeenCalled(); });
+  it('returns safe connection result only', async () => { mocks.decrypt.mockResolvedValue({}); mocks.check.mockResolvedValue({ ok: false, message: 'Solis nepasiekiamas' }); expect(await run('test')).toEqual({ configured: true, ok: false, message: 'Solis nepasiekiamas' }); });
+});

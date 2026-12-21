@@ -1,0 +1,1 @@
+CREATE TABLE public.inverter_connections (vendor text PRIMARY KEY CHECK (vendor = 'solis'), encrypted_credentials text NOT NULL, updated_at timestamptz NOT NULL DEFAULT now()); REVOKE ALL ON public.inverter_connections FROM anon, authenticated; GRANT ALL ON public.inverter_connections TO service_role; ALTER TABLE public.inverter_connections ENABLE ROW LEVEL SECURITY;

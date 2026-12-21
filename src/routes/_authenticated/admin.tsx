@@ -3,7 +3,7 @@ import { createFileRoute, Link, Outlet, useNavigate } from "@tanstack/react-rout
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { BarChart3, ExternalLink, Mail, FilePenLine, Inbox, LogOut, Tag, Users, UserCog, Menu, MessagesSquare, Handshake, Sun } from "lucide-react";
+import { BarChart3, ExternalLink, Mail, FilePenLine, Inbox, LogOut, Tag, Users, UserCog, Menu, MessagesSquare, Handshake, Sun, Plug } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { canAccess, ROLE_LABELS, type Section } from "@/lib/admin-roles";
 import { useMyRoles } from "@/lib/use-my-roles";
@@ -143,6 +143,7 @@ function AdminLayout() {
             </NavGroup>
           ) : null}
           <NavGroup label="Nustatymai">
+            {show("integrations") ? <NavItem to="/admin/integracijos" icon={<Plug className="h-4 w-4" />}>Inverterių integracijos</NavItem> : null}
             {show("users") ? <NavItem to="/admin/vartotojai" icon={<UserCog className="h-4 w-4" />}>Vartotojai</NavItem> : null}
             <a
               href={publicSiteHref()}
