@@ -35,7 +35,7 @@
 - [x] Verify role restrictions, encrypted saving and connection-check handling in tests, and phone layout in the browser. Live Solis check waits on real user credentials.
 
 # Partner self-service improvements
-- [ ] Visible password and self-service recovery on partner sign-in and recovery forms.
-- [ ] Edit own clients and company details without changing ownership or account access.
-- [ ] Work progress and invoice number / amount, shown in work and invoice lists.
-- [ ] Verify access restrictions, focused tests and desktop / mobile interface.
+- [x] Visible password and self-service recovery on partner sign-in and recovery forms.
+- [x] Edit own clients and company details without changing ownership or account access.
+- [x] Work progress and invoice number / amount, shown in work and invoice lists.
+- [x] Verify access restrictions, focused tests and desktop / mobile interface.
